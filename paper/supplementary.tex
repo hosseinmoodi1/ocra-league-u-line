@@ -1,0 +1,179 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.0cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage{array}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../figures/}}
+
+\input{generated/numbers.tex}
+\input{../tables/macros.tex}
+\input{generated/calibration_macros.tex}
+
+\providecommand{\best}[1]{\textbf{#1}}
+
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\theequation}{S\arabic{equation}}
+
+\title{Supplementary material for\\[2pt]
+\large Metaheuristics in two leagues under one shared infrastructure:
+a controlled comparison for mixed-model U-shaped assembly line balancing
+with OCRA ergonomic constraints}
+\author{Hossein Moodi, Seyed Mahmood Kazemi}
+\date{}
+
+\begin{document}
+\maketitle
+
+\noindent
+This supplement contains the detailed result tables and the remaining
+success-trajectory figures that are omitted from the main article for length. All
+values are generated from \texttt{results/raw.pkl} (and, for
+Section~\ref{sec:calibration}, from \texttt{results/raw\_calib.pkl} and
+\texttt{results/raw\_calib2.pkl}) by the same scripts that build the main
+tables. References in the main text such as ``Supplementary Table S1'' and
+``Supplementary Figure S1'' point to the items below.
+
+%==============================================================================
+\section{Per-instance results}
+\label{sec:mainresults}
+
+Table~S1 reports, for every instance and arm, the distribution of the
+relative percentage deviation (RPD) over the \NSeeds{} runs: best, mean,
+standard deviation, median and worst RPD, the per-instance rank assigned
+from the medians, and the fraction of runs whose final layout is feasible.
+RPD is expressed as a percentage of the best-known cost of the instance;
+zero is the best-known value. Entries in the \emph{Best} column are bold
+whenever the arm's best run attains the block minimum.
+
+\noindent\textbf{Table S1.} Per-instance RPD statistics over \NSeeds{} runs,
+per-instance rank and final-solution feasibility. Auto-generated from
+\texttt{results/raw.pkl}.
+\vspace{2pt}
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\input{../tables/main_results.tex}
+}
+
+%==============================================================================
+\section{Pairwise effect sizes (\texorpdfstring{$A_{12}$}{A12})}
+\label{sec:a12}
+
+Tables~S2--S13 report the pairwise $A_{12}$ effect size for every pair of
+arms on each instance. Entry $(X,Y)$ estimates $P(X\text{ beats }Y)$: a
+value above $0.5$ means that a randomly chosen run of arm $X$ has a lower
+RPD than a randomly chosen run of arm $Y$, with ties counted as one half.
+Following the conventional thresholds, values above $0.56$, $0.64$ and
+$0.71$ are small, medium and large effects, respectively. The two entries
+$(X,Y)$ and $(Y,X)$ sum to one, and the diagonal is marked ``--''. The
+$A_{12}$ matrices are descriptive companion tables to the Holm-adjusted
+Mann--Whitney tests of Section~\ref{sec:holm}.
+
+{\footnotesize
+\setlength{\tabcolsep}{2pt}
+\input{../tables/a12_matrices.tex}
+}
+
+%==============================================================================
+\section{Holm-adjusted pairwise tests}
+\label{sec:holm}
+
+Tables~S14--S25 report the two-sided Mann--Whitney $p$-values on final RPD
+after Holm adjustment within each instance (66 arm pairs per instance).
+Values below $0.05$ are bold. The matrices are symmetric, with ones on the
+diagonal. The number of significant pairs aggregated by task family, together
+with the complete incidence counts per arm, is reported in the main text.
+
+{\footnotesize
+\setlength{\tabcolsep}{2pt}
+\input{../tables/holm_matrices.tex}
+}
+
+%==============================================================================
+\section{Budget calibration}
+\label{sec:calibration}
+
+The exploratory pilot calibration used \CalibSeeds{} seeds, \CalibArms{} arms and
+\CalibInstances{} instances (\CalibRecords{} records in total). For each
+candidate budget $b\cdot D$ the stored best-so-far curve of a run is cut at
+$b\cdot D$ evaluations, the RPD is measured against the best value observed
+on that instance in the calibration data, and the table reports the share of
+runs that reached that value (Success) and the mean RPD over the runs. For
+each measured budget the last column reports Spearman's rank correlation
+between the per-arm median RPD ranking at that budget and at the reference
+budget of the instance ($200\cdot D$, or $50\cdot D$ for
+\texttt{t111\_ocra2.0}, whose calibration curves end at $50\cdot D$). A
+correlation is shown as ``--'' when all arm medians tie at either of the two
+budgets compared; at the reference budget itself the correlation is one by
+construction whenever it is defined. The main-text table is the compact
+version of Table~S26: it lists the cells for the four candidate budgets up to
+$200\cdot D$ and the correlation for $100\cdot D$ (``n/a'' marks an undefined
+correlation, ``--'' a budget that was not measured).
+
+Three limitations apply to this pilot. (i) All budgets are read by truncating
+the same run, so the value at $100\cdot D$ is a prefix of the value at
+$200\cdot D$ and the correlation is not independent evidence. (ii) Several arms
+have budget-dependent schedules (the SA temperature, the decreasing coefficients
+of GWO, WOA and HHO, and the KDO Nirvana limit), so independent runs at another
+budget would follow a different trajectory. (iii) Success and mean RPD were
+still improving at the largest measured budget on most instances, so
+$100\cdot D$ is a practical compromise, not a converged budget.
+
+\setcounter{table}{25}
+\begin{table}[H]
+\centering
+\caption{Full budget calibration: share of runs reaching the calibration
+best value and mean RPD at each measured budget. The last column is the
+Spearman rank correlation $\rho$ of per-arm median RPDs between that budget
+and the reference budget ($200\cdot D$, or $50\cdot D$ for
+\texttt{t111\_ocra2.0}).}
+\label{tab:calibfull}
+\small
+\input{generated/calibration_full.tex}
+\end{table}
+
+%==============================================================================
+\section{Per-arm computation time}
+\label{sec:timing}
+
+Table~S27 summarises the clean wall-clock timers (in seconds unless stated)
+for each arm. Seven timers of the \CorruptAlgo{} arm on
+\texttt{\CorruptInstance} (seeds \CorruptSeedFirst--\CorruptSeedLast) were
+corrupted by machine sleep and are excluded from all timing summaries,
+leaving 353 clean runs for that arm and 360 for every other arm. Objective
+values of all runs, including those seven, are part of every performance
+analysis in the main text.
+
+\begin{table}[H]
+\centering
+\caption{Per-arm wall-clock summary over clean timers only. Total CPU is in
+hours; the remaining columns are seconds.}
+\label{tab:timingarm}
+\small
+\input{generated/timing_arm.tex}
+\end{table}
+
+%==============================================================================
+\clearpage
+\section{Success trajectories and final-RPD distributions}
+\label{sec:figures}
+
+Figures~S1--S11 show, for every instance other than \texttt{t111\_ocra2.0}, the
+percentage of runs that have reached the best-known cost by each evaluation
+checkpoint (left) and the distribution of final RPD over the \NSeeds{} runs
+(right). The corresponding figure for \texttt{t111\_ocra2.0} is Figure~5 of the
+main article. Trajectories use the \CurvePoints-point evaluation grid common to
+all runs; the right-hand boxplots show the final RPD of each run relative to the
+best-known cost of the instance.
+
+\input{generated/supp_figures.tex}
+
+\end{document}

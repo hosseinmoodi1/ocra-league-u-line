@@ -1,0 +1,1790 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage{array}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../figures/}}
+\setlength{\emergencystretch}{2em}
+
+\input{generated/numbers.tex}
+\input{../tables/macros.tex}
+\input{generated/calibration_macros.tex}
+
+% highlight macro used by the auto-generated tables
+\providecommand{\best}[1]{\textbf{#1}}
+
+\title{Metaheuristics in two leagues under one shared infrastructure:
+a controlled comparison for mixed-model U-shaped assembly line balancing
+with OCRA ergonomic constraints}
+\author{Hossein Moodi$^{a}$, Seyed Mahmood Kazemi$^{b}$\\[2pt]
+\small $^{a}$Department of Computer Engineering, Birjand University of Technology, Birjand, Iran\\
+\small $^{b}$Department of Industrial Engineering, Birjand University of Technology, Birjand, Iran}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Comparisons of metaheuristics for assembly-line balancing are often confounded by
+differences in encoding, decoding, constraint handling and evaluation budget.
+We report a controlled comparison of ten metaheuristics, organised in two leagues
+(metaphor-based and mathematically grounded), plus a genetic-algorithm baseline and
+the Karma--Dharma Optimizer (KDO), on a mixed-model U-shaped assembly-line balancing
+problem with OCRA ergonomic constraints. All \NAlgos{} arms share one random-key
+encoding, one constructive decoder with bounded repair, one feasibility-first penalty
+and one central evaluation counter. They are run on \NInstances{} instances (four task
+sizes at three OCRA thresholds) with \NSeeds{} common seeds and an equal budget of
+\BudgetPerDim{} evaluations per decision variable, giving \NRuns{} runs and
+\TotalEvals{} objective evaluations. HHO has the lowest mean rank (\MeanRankHHO),
+but its advantage is concentrated on the 111-task family, where it is the only arm
+with a zero median relative percentage deviation; by mean relative percentage
+deviation PSO ranks first (\MeanRPTop\%) and HHO \MeanRPHHOPos{}th (\MeanRPHHO\%),
+and without the 111-task family HHO's mean rank is \MeanRankExTOneOneOneHHO{} (position
+\MeanRankExTOneOneOneHHOPos). The Friedman test over the twelve instance blocks is
+significant ($\chi^2=\FriedmanChi$, $p=\FriedmanP$), but the Nemenyi critical
+difference (\NemenyiCD) exceeds the spread of mean ranks; because the blocks are not
+independent (three thresholds share each family, and four blocks are fully tied), we
+also report a one-threshold-per-family sensitivity analysis: it is nominally
+significant only at threshold 2.0 (unadjusted $p=\FriedmanSensPTwo$, smallest
+Holm-adjusted $p=\FriedmanSensPHolmMin$ across the three tests). With only four
+blocks per test the $\chi^2$ approximation is weak, so this check is descriptive
+rather than robust confirmation. The primary Kruskal--Wallis test of league
+membership is defined on \LeagueNDefined{} of the \NInstances{} instances (the other
+\LeagueNUndefined{} have all arm medians tied) and is not significant in any of them
+(smallest $p=\LeagueMinP$; global $H=\LeagueH$, $p=\LeagueP$); with five arms per
+league the test has low power, so we report no significant evidence for a league
+effect rather than its absence. KDO ranks \KDOrank{} and the GA baseline \GArank.
+All reported numbers are regenerated from the raw result file and checked by an
+independent audit script.
+
+\medskip
+\noindent\textbf{Keywords:} mixed-model assembly line balancing; U-shaped line;
+OCRA index; ergonomics; metaheuristic comparison; nonparametric statistics.
+\end{abstract}
+
+%==============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Mixed-model assembly lines must absorb product variety without losing line
+efficiency. In the U-shaped variant, operators work on tasks assigned from both ends
+of the line, which reduces the number of stations but makes task assignment and
+precedence enforcement harder \cite{Miltenburg1994}. When models differ in their task
+times, duplicating a task across stations can balance the line; each duplication,
+however, costs equipment and coordination \cite{Bukchin2006,Kazemi2011}. The broader
+line-balancing literature offers a rich taxonomy of problem variants and solution
+methods \cite{Boysen2007,Battaia2013,Boysen2022}, but controlled comparisons of
+solution methods remain difficult because each method is usually implemented with its
+own representation, decoder, constraint handling and stopping rule.
+
+Ergonomic exposure adds a second constraint class: repetitive upper-limb work raises
+musculoskeletal risk, and the OCRA index measures this exposure as the ratio of actual
+to recommended technical actions \cite{Occhipinti1998}. Integrating the OCRA bound
+with balancing and duplication decisions keeps the exposure limit inside the design
+problem instead of checking it afterwards
+\cite{Tiacci2018,Mokhtarzadeh2021,Zhang2020,Otto2017}.
+
+Even with a single model, the resulting problem is hard, so metaheuristics are the
+practical tools. The literature offers many of them, and a persistent question is
+whether a biologically or physically inspired ``metaphor'' helps at all, or whether
+the search structure is what matters \cite{Sorensen2015}. Plain benchmark scores cannot
+answer this question when each algorithm is coded, decoded, penalised and evaluated
+differently. Reviews of assembly-line balancing and methodological studies of
+metaheuristic benchmarking repeatedly ask for comparisons in which encoding, decoding,
+constraint handling and budget are shared
+\cite{Boysen2022,Gianassi2025,Derrac2011,Garcia2009}.
+
+\subsection{Related work}
+\label{sec:related}
+
+\paragraph{Assembly-line balancing and U-shaped lines.}
+Assembly-line balancing has been reviewed continuously since the classification of
+Boysen et al. \cite{Boysen2007}; exact and heuristic procedures for the simple problem
+are surveyed by Scholl and Becker \cite{Scholl2006}, Batta\"ia and Dolgui
+\cite{Battaia2013} provide a taxonomy of line-balancing problems and their solution
+approaches, and Boysen et al. \cite{Boysen2022} survey the following fifteen
+years. The U-line variant, introduced by Miltenburg and Wijngaard
+\cite{Miltenburg1994}, allows tasks to be assigned from both ends of the line.
+Mixed-model U-line balancing with task duplication is studied, among others, by
+Bukchin and Rabinowitch \cite{Bukchin2006} and Kazemi et al. \cite{Kazemi2011}; the
+latter also provides the two-stage genetic algorithm whose decoder underlies the
+shared solution framework used here. Because the number of duplicated tasks enters the
+objective together with the number of open stations, the problem couples line
+configuration and model assignment tightly.
+
+\paragraph{Ergonomic constraints.}
+The OCRA index \cite{Occhipinti1998} summarises the exposure of the upper limbs to
+repetitive movements as the ratio between actual technical actions and the recommended
+number of actions. Several authors have embedded OCRA-based limits into assembly-line
+design: Tiacci and Mimmi \cite{Tiacci2018} integrate ergonomic risk into balancing and
+sequencing of mixed-model stochastic asynchronous lines, Zhang et al. \cite{Zhang2020}
+formulate a multi-objective U-shaped worker-assignment problem with ergonomic risk,
+Mokhtarzadeh et al. \cite{Mokhtarzadeh2021} propose a two-stage framework for
+mixed-model parallel U-shaped lines, and Otto and Batta\"ia \cite{Otto2017} survey
+line-balancing and job-rotation approaches for reducing physical ergonomic risk. The
+resulting models are combinatorial and nonlinear in the assignment variables, which
+motivates metaheuristic solution. A recurring difficulty is that ergonomic constraints
+can be inactive on larger instances if the threshold is loose; the benchmark
+description below therefore reports the actual activity of the bound at the best-known
+layouts instead of assuming that every instance exercises the ergonomic constraint.
+
+\paragraph{Metaheuristic benchmarking and shared infrastructure.}
+Methodological work on comparing evolutionary and swarm algorithms recommends
+nonparametric tests, multiple-comparison corrections and effect sizes rather than
+isolated mean values \cite{Derrac2011,Garcia2009}. S\"orensen \cite{Sorensen2015} argues that
+metaphor-based descriptions often obscure mechanisms that are mathematically simpler
+than their names suggest, and asks for comparisons that isolate the search mechanism.
+A practical way to isolate mechanisms is to give every arm the same search space and
+the same evaluation operator. Random-key encodings \cite{Bean1994} and biased random-key
+genetic algorithms \cite{Goncalves2011} are established tools for this purpose: a
+continuous vector in the unit hypercube is decoded into a combinatorial solution, so
+any continuous or discrete metaheuristic can search the same space without a
+problem-specific representation.
+
+\paragraph{Positioning.}
+Our study combines these strands. It embeds OCRA constraints in a mixed-model U-line
+problem with task duplication, places ten published metaheuristics in two pre-declared
+leagues, keeps the GA baseline of the problem formulation and the KDO proposal outside
+the league test, and makes all \NAlgos{} arms call one decoder, one penalty and one
+counter. In contrast to earlier comparison tables assembled from separate experiments,
+every result reported here is produced by one driver from one raw result file.
+
+\subsection{Contributions}
+\label{sec:contributions}
+
+Our contributions are:
+\begin{enumerate}
+  \item a fully specified, reproducible benchmark grid of \NRuns{} runs on
+        \NInstances{} instances, with every number regenerated from one raw file and
+        verified by an independent audit;
+  \item a detailed specification of the shared random-key encoding, constructive
+        decoder, bounded OCRA repair, feasibility-first penalty and four-move
+        neighbourhood, so that differences between arms can be attributed mainly to
+        their search rules rather than to representation, constraint handling or budget;
+  \item a ranking analysis with Friedman and Nemenyi tests, $A_{12}$ effect sizes and
+        Holm-adjusted pairwise tests, reported together with the per-instance evidence
+        and a sensitivity check for the dependence between instance blocks;
+  \item a quantitative test of the league hypothesis by Kruskal--Wallis analysis at
+        three levels (per instance, global, and pooled runs labelled as
+        pseudo-replicated), reported with an explicit power caveat;
+  \item an exploratory budget pilot, based on truncating stored convergence curves,
+        that documents the trade-off behind the choice of \BudgetPerDim{} evaluations
+        per decision variable and states its limitations;
+  \item a metric-sensitivity assessment of outcomes: KDO, an already published
+        optimizer included as an additional arm, is competitive but not the best,
+        the leading arm's advantage is concentrated on the largest family, and no
+        significant league effect is detected.
+\end{enumerate}
+
+%==============================================================================
+\section{Problem formulation and shared solution framework}
+\label{sec:problem}
+
+\subsection{Notation and benchmark data}
+\label{sec:notation}
+
+Table~\ref{tab:notation} collects the notation used throughout the paper. Let
+$I=\{1,\dots,n\}$ be the set of tasks and $J=\{1,\dots,m\}$ the set of product models.
+Each model $j$ has a demand share $q_j$ and a cycle time $c_j$. Task $i$ has processing
+time $t_{ij}\ge 0$ in model $j$; $t_{ij}=0$ means that model $j$ does not use task $i$.
+The precedence relation is given by a set of arcs; it is closed transitively during
+preprocessing and reduced to the immediate arcs of each model. Each task--model pair
+also has, for each hand side $r\in\{1,2\}$ (left/right), the actual number of technical
+actions $a_{ijr}$ and the recommended number $b_{ijr}$; each station $k$ has a
+recovery/frequency factor $Fr_k$ (equal to \RecoveryFactor{} in all four benchmark
+families).
+
+\begin{table}[H]
+\centering
+\caption{Notation. Indices $i\in I$ (tasks), $j\in J$ (models), $k\in\{1,\dots,K\}$
+(stations), $r\in\{1,2\}$ (hand sides).}
+\label{tab:notation}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Symbol & Meaning \\
+\midrule
+$n$, $m$, $D$ & number of tasks, models, decision variables ($D=n\cdot m$) \\
+$q_j$, $c_j$ & demand share and cycle time of model $j$ \\
+$t_{ij}$ & processing time of task $i$ in model $j$ (zero if absent) \\
+$a_{ijr}$, $b_{ijr}$ & actual and recommended technical actions (OCRA data) \\
+$Fr_k$ & recovery/frequency factor of station $k$ \\
+$\mathrm{OCRA}_{\max}$ & OCRA threshold; one of $1.5, 2.0, 3.0$ \\
+$SC$, $TC_i$ & station opening cost, duplication cost of task $i$ \\
+$K$ & maximum number of stations (set to $n$) \\
+$p_{ij}$ & station assigned to task $i$ in model $j$ (0 if $t_{ij}=0$) \\
+$z$ & number of open stations, $z=\max_{i,j}p_{ij}$ \\
+$\tau_i$ & number of additional distinct stations used by task $i$ \\
+$A_{kr}$, $B_{kr}$ & aggregated actual and weighted recommended OCRA load of station $k$ \\
+$D_{kr}$ & OCRA residual $A_{kr}-\mathrm{OCRA}_{\max}Fr_kB_{kr}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Structural parameters of the four benchmark families (identical across the
+three OCRA thresholds). $SC$ is the station cost; $TC_i$ the duplication-cost range;
+``Arcs'' the number of precedence arcs in the source data; ``Scale'' the integer
+scaling factor applied to $t$ and $c$ inside the decoder when it exceeds one.}
+\label{tab:families}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\input{generated/families.tex}
+\end{table}
+
+The four families of Table~\ref{tab:families} (\texttt{t19}, \texttt{t22},
+\texttt{t61} and \texttt{t111}) use the task times, precedence graphs, cycle times
+and cost coefficients of the source instances of the problem formulation (the
+two-stage GA of Kazemi et al.\ \cite{Kazemi2011}); we are not aware of a public
+archival DOI for these source files and include the complete definitions in the
+reproducibility package described at the end of the paper. For each family we
+construct one deterministic synthetic bilateral OCRA profile $(a_{ijr},b_{ijr})$,
+and use that same profile at all three thresholds
+$\mathrm{OCRA}_{\max}\in\{1.5,2.0,3.0\}$; the three instances of a family therefore
+differ only in the threshold, not in $a$ or $b$. These action counts are not field
+measurements, so the ergonomic findings concern the mathematical constraint rather
+than a particular workplace.
+
+Let $d_{ij}=t_{ij}$ in minutes for an active task--model pair. Baseline technical
+action rates (actions per minute) for task $i$ and model $j$ are
+\begin{equation}
+  \mathrm{rate}_{ijR}=24+3\bigl((i+j)\bmod 4\bigr),\qquad
+  \mathrm{rate}_{ijL}=18+3\bigl((2i+j)\bmod 4\bigr).
+  \label{eq:ocra_rate}
+\end{equation}
+All modifiers start at one, except that the left-limb frequency modifier is
+$Ff_{ijL}=0.85$ for tasks whose index is a multiple of three and the right-limb
+posture modifier is $Fp_{ijR}=0.70$ for tasks whose index is a multiple of four.
+Table~\ref{tab:ocra_hot} then overrides selected elevated-exposure tasks; for an
+overridden right-limb task the rate is 38 and for an overridden left-limb task it
+is 36, with $Ff=0.60$ and $Fp=0.75$, except for the single 22-task right-limb task
+where $Ff=0.50$ and $Fp=0.70$. For every active pair,
+\begin{equation}
+  a_{ijr}=\max\!\left(1,\left\lfloor \mathrm{rate}_{ijr}d_{ij}+0.5\right\rfloor\right),
+  \qquad
+  b_{ijr}=30\,Ff_{ijr}Fp_{ijr}Fa_{ijr}d_{ij},
+  \label{eq:ocra_ab}
+\end{equation}
+with $Fa_{ijr}=1$; for absent pairs ($t_{ij}=0$) both $a$ and $b$ are zero. The
+recovery factor is $Fr_k=0.90$ for every station. No random number generator or
+seed enters this construction. The same formulas are implemented in
+\texttt{ocra/data19.py}, \texttt{data22.py}, \texttt{data61.py} and
+\texttt{data111.py} and are direct transcriptions of the OCRA blocks of the source
+\texttt{Data.m} files.
+
+\begin{table}[H]
+\centering
+\caption{Elevated-exposure tasks in the synthetic OCRA profile (task indices are
+1-based). Overrides are applied after the baseline rules of
+Eqs.~\eqref{eq:ocra_rate}--\eqref{eq:ocra_ab}. The same profile is used at all three
+OCRA thresholds.}
+\label{tab:ocra_hot}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Family & right-limb tasks & left-limb tasks & modifiers \\
+\midrule
+\texttt{t19}  & 7 & 11 & right: rate 38; left: rate 36; $Ff=0.60$, $Fp=0.75$ \\
+\texttt{t22}  & 2 & -- & right: rate 38, $Ff=0.50$, $Fp=0.70$ \\
+\texttt{t61}  & 5, 24, 39 & 16, 31, 59 & right: rate 38; left: rate 36; $Ff=0.60$, $Fp=0.75$ \\
+\texttt{t111} & 8, 23, 41, 65, 88 & 15, 32, 51, 75, 96 & right: rate 38; left: rate 36; $Ff=0.60$, $Fp=0.75$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The decision dimension is $D=n\cdot m$: 57, 88, 244 and
+555 for the four families. On \texttt{t19}, \texttt{t61} and \texttt{t111} the source
+data are given on a fractional time grid; the decoder multiplies $t$ and $c$ by the
+integer scale (10, 10 and 1, respectively) so that capacity comparisons are exact
+integer sums, while $a$ and $b$ stay in their original units. On \texttt{t22} the
+source cycle times are already integers and the scale is one.
+
+\subsection{Mixed-model U-line balancing with OCRA constraints}
+\label{sec:model}
+
+A solution opens $z$ stations ($1\le z\le K$) and assigns every existing task--model
+pair $(i,j)$ with $t_{ij}>0$ to exactly one station,
+$p_{ij}\in\{1,\dots,z\}$; for non-existing pairs $p_{ij}=0$. The number of open
+stations is $z=\max_{i,j}p_{ij}$. A task that is assigned to more than one distinct
+station across the models that use it is duplicated:
+\begin{equation}
+  \tau_i = \bigl|\{p_{ij}: j\in J,\ p_{ij}>0\}\bigr|-1,
+  \qquad \tau_i\ge 0,
+  \label{eq:tau}
+\end{equation}
+and the objective is
+\begin{equation}
+  \min\; SC\cdot z \;+\; \sum_{i\in I} TC_i\,\tau_i .
+  \label{eq:objective}
+\end{equation}
+For every station $k$ and model $j$, the cycle time must satisfy
+\begin{equation}
+  \sum_{i\in I:\ p_{ij}=k} t_{ij} \;\le\; c_j .
+  \label{eq:cycle}
+\end{equation}
+The aggregated OCRA load of station $k$ on side $r$ is
+$A_{kr}=\sum_{j\in J} q_j \sum_{i:\,p_{ij}=k} a_{ijr}$ and the weighted recommended
+load is $B_{kr}=\sum_{j\in J} q_j \sum_{i:\,p_{ij}=k} b_{ijr}$. The ergonomic
+constraint is
+\begin{equation}
+  D_{kr} := A_{kr} - \mathrm{OCRA}_{\max}\,Fr_k\,B_{kr} \;\le\; \varepsilon,
+  \qquad k=1,\dots,z,\quad r=1,2,
+  \label{eq:ocra}
+\end{equation}
+with numerical tolerance $\varepsilon=10^{-6}$. Equation~\eqref{eq:ocra} is the
+linear form of the ratio bound $A_{kr}/(Fr_kB_{kr})\le \mathrm{OCRA}_{\max}$ used by
+the source model and by the repair routine.
+
+Finally, the assignment must be feasible for a U-shaped line in every model. For a
+fixed model $j$, let $\prec_j$ denote the transitive closure of its precedence
+relation restricted to the tasks that exist in that model. The check used by the
+decoder and by the independent validator is the \texttt{u\_side} test of the source
+formulation: it
+marks as return-side every task $h$ for which some predecessor $g$ satisfies
+$p_{gj}>p_{hj}$, closes this set under successors, and accepts the assignment only if
+no return-side task precedes a task in a strictly later station and no return-side
+task reaches a task outside the set. This encodes the U-line convention that
+precedence on the entering side follows increasing station order, precedence on the
+returning side follows non-increasing station order, and tasks sharing a station are
+executed together. A layout is feasible when \eqref{eq:cycle}--\eqref{eq:ocra} hold
+and the side test passes for every model.
+
+\subsection{Random-key encoding}
+\label{sec:encoding}
+
+All arms search the unit hypercube $[0,1]^D$ with $D=n\cdot m$. A vector
+$u\in[0,1]^D$ is reshaped row-major into an $n\times m$ key matrix $U$: the entry
+$U_{ij}$ is the key of task $i$ in model $j$. The decoder needs one priority per task,
+so it uses the average of the keys over the models in which the task exists,
+\begin{equation}
+  \pi_i = \frac{\sum_{j:\,t_{ij}>0} U_{ij}}{\max\bigl(1,\ |\{j:t_{ij}>0\}|\bigr)},
+  \label{eq:priority}
+\end{equation}
+and selects the ready task with the smallest $\pi_i$ (first minimum in index order
+breaks exact ties). The keys of tasks that exist in several models also decide how a
+task is split between models when the decoder considers splitting: keys above $0.5$
+mark the models that move to the new station, with a deterministic split by model
+order when all or none exceed the threshold. Because every arm receives the same
+mapping $u\mapsto U$, no algorithm-specific representation is used; in particular,
+continuous and discrete arms alike operate on real keys in the unit hypercube.
+
+\subsection{Constructive decoder and bounded repair}
+\label{sec:decoder}
+
+The decoder is a deterministic constructive heuristic that turns a key matrix into a
+layout and a feasibility flag. Its steps are those of the problem's reference decoder,
+ported one-to-one to Python.
+
+\paragraph{Preprocessing.}
+Before the first evaluation the precedence relation is closed by Warshall's algorithm
+and reduced to immediate arcs within each model; for every task and model the number
+of immediate predecessors and successors is stored. A task is flagged as a candidate
+for splitting between models when even the most optimistic residual that could be
+achieved within the remaining cycle time, assuming all models share a station, stays
+positive for one of the two hand sides.
+
+\paragraph{Task selection.}
+There are $n$ constructive steps. At each step the ready set contains every
+unassigned task $i$ whose immediate predecessor count is zero or whose immediate
+successor count is zero in every model in which it appears (it can be placed at the
+front or at the back of the U-line). If the ready set is empty the decoder aborts with
+a structural failure. Otherwise it selects the ready task with the smallest priority
+\eqref{eq:priority}.
+
+\paragraph{Station selection.}
+For each model $j$ in which task $i$ exists, the decoder computes the earliest
+feasible station $k$. If $i$ has no predecessors in model $j$, it may start at station
+1 or after the latest station used by any predecessor; if it has no successors, it
+may instead be placed after the latest station used by any successor, taking the
+smaller of the two bounds. Starting from that lower bound, $k$ is advanced while the
+current load of station $k$ in model $j$ plus $t_{ij}$ would exceed $c_j$. This yields
+a first-feasible station per model.
+
+\paragraph{Joint assignment, consolidation and splitting.}
+For a task that exists in several models the first-feasible stations may differ. The
+decoder first plans the whole row before committing assignments. If all planned
+stations are equal, no conflict arises. If the task is flagged for splitting, all
+planned stations coincide and the station is not the last one, the decoder may move
+the models whose keys exceed $0.5$ to the next station with enough capacity, which
+creates a duplicate but relieves the OCRA load. In the opposite case, when the task
+is not flagged for splitting, the planned stations differ and the key is below $0.9$,
+the decoder tries to consolidate the models at the highest planned station; when this
+would require an existing station or is justified by the cost test
+$\text{key}\cdot SC < 0.9\,TC_i\,(u_i-1)$, where $u_i$ is the number of distinct
+planned stations, it assigns all models there. This heuristic couples the station cost
+and the duplication cost; the factor $0.9$ and the key thresholds are part of the
+reference decoder and are kept unchanged. The chosen stations are then written to the
+position matrix, station loads are updated, and the immediate predecessor/successor
+counts of the task are removed from the ready counts of its successors/predecessors.
+
+\paragraph{OCRA residual and repair.}
+After all tasks are assigned, the decoder forms the station-side residual matrix
+$D$ of \eqref{eq:ocra} for the active task--model pairs. If every residual is within
+$\varepsilon$, the layout needs no repair. Otherwise at most three repair passes are
+performed (the reference limit is 3). Each pass evaluates single moves of one active
+task--model pair from its current station to another station. A move is admissible
+only if the destination capacity after the move satisfies \eqref{eq:cycle} and the
+U-side test still passes for the destination model. Among admissible moves the pass
+selects the one that gives the largest reduction of the positive residual excess of
+the source and destination stations; ties are broken by the smaller change in
+duplication cost. If no move has positive gain the loop stops early. Applying a move
+updates the residual matrix, and the next pass is attempted only while violations
+remain. Because a move can never overload capacity and is checked by the side test,
+repair cannot turn a cycle-time- or precedence-feasible assignment into an infeasible
+one; it may, however, leave some OCRA residual positive when no admissible improving
+move exists.
+
+\paragraph{Validation and cost.}
+The final layout is accepted only if all capacity constraints \eqref{eq:cycle} and
+all OCRA constraints \eqref{eq:ocra} hold and the U-side test passes for every model.
+The cost is then $SC\cdot z+\sum_i TC_i\tau_i$, with $\tau_i$ recomputed from the
+distinct positive station indices of each task row as in \eqref{eq:tau}; the decoder
+does not trust accumulated cost increments. The returned record also stores the
+station loads, station-side ratios and residual excess for diagnostics.
+
+\subsection{Scalarised objective and central evaluation counter}
+\label{sec:penalty}
+
+An infeasible layout must not be returned as $+\infty$, because infinite values would
+propagate into velocity or difference updates of population methods. Instead the
+adapter returns the scalar
+\begin{equation}
+  F(u)=
+  \begin{cases}
+    \text{cost}(u), & \text{feasible},\\
+    \mathrm{BIG} + \max\bigl(0,\max_{k,r}D_{kr}\bigr)
+      + \sum_{j}\sum_{k}\max\bigl(0,\ \text{load}_{kj}-c_j\bigr),
+      & \text{decoded but infeasible},\\
+    2\,\mathrm{BIG}, & \text{construction aborted},
+  \end{cases}
+  \label{eq:penalty}
+\end{equation}
+with $\mathrm{BIG}=10^{6}$, far above the cost of any feasible layout in the benchmark
+(the best-known costs are below 1600). The three cases reproduce Deb's feasibility
+rules \cite{Deb2000}: any feasible layout beats any infeasible one; among infeasible
+layouts, smaller total violation wins; among feasible layouts, smaller cost wins.
+Because $\mathrm{BIG}$ is large, the scalar order coincides with the lexicographic
+order. Structural failures receive $2\,\mathrm{BIG}$ and therefore rank below any
+completed layout.
+
+One central counter wraps the objective for every arm. At each call it maps
+non-finite trial coordinates to finite values ($\mathrm{NaN}\mapsto 0.5$,
+$+\infty\mapsto 1$, $-\infty\mapsto 0$), clips the vector to $[0,1]^D$, evaluates
+$F$, increments the evaluation count, and updates the best-so-far value. This single
+wrapper provides both the boundary handling used by all arms and the exact evaluation
+budget; a run stops after the prescribed number of calls. The best-so-far value is
+recorded at \CurvePoints{} checkpoints equally spaced over the budget, so every run
+has a curve of the same length regardless of population size or algorithm.
+No arm can spend more evaluations than another, and the penalty values of infeasible
+evaluations still count against the budget.
+
+\subsection{Shared move set}
+\label{sec:moves}
+
+The neighbourhood-based arms TS, VNS and MA draw neighbours from one shared set of
+four moves of increasing scope (Table~\ref{tab:moves}); SA is the documented
+exception and uses a standard isotropic Gaussian step. Each move is represented by
+a tabu attribute and a fully specified transformation, and all moves keep the trial
+point inside the unit hypercube (the evaluation counter clips as a safety net).
+Table~\ref{tab:moves} lists the parameters.
+
+\begin{table}[H]
+\centering
+\caption{Shared four-move neighbourhood used by TS, VNS and MA. $\lceil\cdot\rceil$
+is the ceiling function and $D=n\cdot m$.}
+\label{tab:moves}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Move & Transformation of the key vector $x$ & Scope \\
+\midrule
+N1 point jitter & one coordinate $x_q\leftarrow x_q+N(0,0.05)$ & single coordinate \\
+N2 point reset & one coordinate $x_q\leftarrow U(0,1)$ & single coordinate, full jump \\
+N3 block jitter & $\lceil0.1D\rceil$ consecutive coordinates add $N(0,0.10)$ & block \\
+N4 multi-swap & $\lceil0.05D\rceil$ random pairs of coordinates are swapped & global permutation \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For TS the tabu attribute of a move is its kind together with the affected
+coordinates (never the random draw), so a reverse or repeated move can be recognised;
+VNS uses the four moves in order as shake operators; and MA uses first-improvement
+descent over N1--N4 with a bounded budget on its elite offspring. Because these three
+arms share the same move set, differences between them come from acceptance, memory
+and population rules rather than from different neighbourhood definitions.
+
+%==============================================================================
+\section{The twelve arms and league assignment}
+\label{sec:algorithms}
+
+The twelve arms are listed in Table~\ref{tab:arms}. Ten arms form two leagues of
+five; the genetic algorithm (GA), the baseline solver of the problem formulation, and
+the Karma--Dharma Optimizer (KDO), an already published optimizer included as an
+additional arm \cite{Moodi2026}, stay outside the league test. All arms
+use the shared framework of Section~\ref{sec:problem} and a population of \PopSize{}
+where a population is used. Parameters follow the cited source where it specifies them
+and are otherwise fixed conventional values chosen before the experiments
+(Table~\ref{tab:arms}); no parameter was tuned per instance. Documented deviations
+from the original descriptions are stated in the subsections below and collected in
+Section~\ref{sec:discussion}.
+
+\begin{table}[H]
+\centering
+\caption{The twelve arms: league, main parameters and source. Values marked with a
+dagger are conventional settings of the shared framework, not published defaults of
+the cited source.}
+\label{tab:arms}
+\small
+\begin{tabular}{@{}llp{8.6cm}l@{}}
+\toprule
+Arm & League & Main parameters & Reference \\
+\midrule
+PSO & 1 & $w=0.7298$, $c_1=c_2=1.49618$ (constriction)$^\dagger$; pop $=50$ & \cite{Kennedy1995,Clerc2002}\\
+GWO & 1 & $a:2\to0$; pop $=50$; greedy acceptance$^\dagger$ & \cite{Mirjalili2014}\\
+WOA & 1 & $a:2\to0$, $b=1$; pop $=50$; greedy acceptance$^\dagger$ & \cite{Mirjalili2016}\\
+HHO & 1 & $E_0\in[-2,2]$, linearly decayed$^\dagger$; pop $=50$; greedy acceptance$^\dagger$ & \cite{Heidari2019}\\
+ABC & 1 & $SN=25$, limit $=SN$; pop $=50$ & \cite{Karaboga2007}\\
+\midrule
+SA & 2 & $T_0=1\to10^{-4}$ geometric, $\sigma=0.1^\dagger$; single solution & \cite{Kirkpatrick1983}\\
+TS & 2 & tenure $=\lfloor D/10\rfloor$, 10 candidates/iter$^\dagger$; single solution & \cite{Glover1986}\\
+VNS & 2 & $k_{\max}=4$, first-improvement descent; single solution & \cite{Mladenovic1997}\\
+DE & 2 & DE/rand/1/bin, $F=0.5$, $CR=0.9$; pop $=50$ & \cite{Storn1997}\\
+MA & 2 & GA skeleton $+$ descent on elite, budget $=25$; pop $=50$ & \cite{Moscato1989}\\
+\midrule
+GA & -- (baseline) & tournament 3, SBX $\eta=20$ ($p_c=0.9$), polynomial mutation $\eta=20$; pop $=50$ & \cite{Holland1975}\\
+KDO & -- (additional) & MemorySize $=25$, $H=5$, $M_{KR}=0.7$, $M_{TP}=0.5$, $NL:100\to10$; pop $=50$ & \cite{Moodi2026}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{League split and its rationale}
+\label{sec:leagues}
+
+The split was fixed before any experiment. League~1 contains the five algorithms
+whose update rule is stated in the language of a natural metaphor (swarm or colony):
+PSO, GWO, WOA, HHO and ABC. League~2 contains the five algorithms whose rule is
+mathematical or neighbourhood-based: SA, TS, VNS, DE and MA. SA is the acknowledged
+edge case of the split because its acceptance rule is probabilistic rather than
+purely local; it is kept in League~2 as fixed by the protocol, and the league test is
+reported in a way that makes the sensitivity to this choice visible. GA and KDO are
+not placed in either league: including them would unbalance the $5$-$5$ league test
+and could make it self-serving for KDO, given the author overlap. Both are nevertheless ranked,
+Friedman-tested and given effect sizes together with the ten league arms.
+
+\subsection{League 1: metaphor-based arms}
+\label{sec:league1}
+
+\paragraph{Particle swarm optimisation (PSO).}
+PSO \cite{Kennedy1995} keeps a population of particles with positions $X_i$ and
+velocities $V_i$, each with a personal best $P_i$ and a global best $g$. Initial
+velocities are drawn uniformly from $[-0.1,0.1]$ and velocities are clipped to
+$[-1,1]$:
+\begin{equation}
+  V_i \leftarrow \operatorname{clip}\bigl(wV_i+c_1r_1\odot(P_i-X_i)+c_2r_2\odot(g-X_i),-1,1\bigr),
+  \qquad X_i\leftarrow X_i+V_i,
+  \label{eq:pso}
+\end{equation}
+where $r_1,r_2$ are independent uniform vectors on $[0,1]$ and $\odot$ is the
+element-wise product; $w=0.7298$ and $c_1=c_2=1.49618$ are the standard constriction
+coefficients of Clerc and Kennedy \cite{Clerc2002}.
+Each new position is evaluated once, and the personal and global bests are updated
+when the objective decreases. The evaluation counter clips trial positions to the
+unit hypercube, so particles that step outside the box are scored at the boundary.
+
+\paragraph{Grey wolf optimiser (GWO).}
+GWO ranks the population by fitness and keeps the three best solutions as leaders
+$\alpha,\beta,\delta$. At iteration $t$ of a maximum of $T$ iterations the
+exploration coefficient decreases linearly, $a=2(1-t/T)$. For each wolf $i$ and each
+leader $\ell\in\{\alpha,\beta,\delta\}$ the candidate is computed with
+$A=2ar-a$, $C=2r$ and
+\begin{equation}
+  X_i'=\frac{1}{3}\sum_{\ell\in\{\alpha,\beta,\delta\}}
+  \bigl(\ell-A_\ell\,\bigl|C_\ell\,\ell-X_i\bigr|\bigr),
+  \label{eq:gwo}
+\end{equation}
+with independent random scalars $r\in[0,1]$; the candidate replaces $X_i$ if its
+fitness is no worse than the current one. This greedy acceptance is an implementation
+deviation from the original GWO, which assigns the computed position to each wolf
+unconditionally; the same greedy acceptance is used for WOA and HHO, a documented
+deviation from their original updates. The number of iterations is derived from the
+evaluation budget and the population size as $\lfloor(M-\mathrm{pop})/\mathrm{pop}\rfloor$.
+
+\paragraph{Whale optimisation algorithm (WOA).}
+WOA keeps a population and the best solution found so far. At each iteration
+$a=2(1-t/T)$, $A=2ar-a$ and $C=2r$. For each individual a random switch selects
+between the encircling phase and the spiral phase. If the switch is below $0.5$, the
+candidate is $X_{\text{rand}}-A|CX_{\text{rand}}-X_i|$ when $|A|\ge1$ (with a random
+individual $X_{\text{rand}}$) and $g-A|Cg-X_i|$ when $|A|<1$; otherwise the candidate
+is the logarithmic spiral
+$g+|g-X_i|e^{l}\cos(2\pi l)$ with $l\sim U(-1,1)$. The candidate is accepted when it
+improves the individual's fitness; as with GWO, this greedy acceptance deviates from
+the original WOA, which moves each whale unconditionally.
+
+\paragraph{Harris hawks optimisation (HHO).}
+HHO models the escaping energy of prey. At iteration $t$ it draws
+$E=2(2r-1)(1-t/T)$ and a random jump strength $J=2(1-r)$, and uses the best solution
+as the rabbit position. When $|E|\ge1$ the candidate is an exploration move: either a
+perch based on a random hawk, $X_{\text{rand}}-r_1|X_{\text{rand}}-2r_2X_i|$, or a
+position around the population mean, $(g-\bar X)-r_3\mathbf{r}_4$ with
+$\mathbf{r}_4$ uniform on $[0,1]^D$. When $|E|<1$ the hawk exploits around the
+rabbit with soft besiege ($|E|\ge0.5$), hard besiege ($|E|<0.5$), or their
+Levy-dive variants: a candidate $Y$ is evaluated, and if it does not improve the
+current fitness a second candidate
+$Z=Y+0.01\,\mathrm{Levy}(\beta=1.5)\odot\mathbf{r}$ is tried within the remaining
+budget. The candidate replaces the hawk only when it strictly improves the fitness,
+again a greedy variant of the original HHO update. As for GWO, the iteration limit
+is derived from the evaluation budget and population size as
+$T=\max(1,\lfloor (M-\mathrm{pop})/\mathrm{pop}\rfloor)$; with $M=100D$ and
+$\mathrm{pop}=50$ this is $T=2D-1$, namely \HHOTIterTOneNine, \HHOTIterTTwoTwo,
+\HHOTIterTSixOne{} and \HHOTIterTOneOneOne{} iterations for the four task families.
+Because a Levy dive can evaluate an extra trial, an iteration consumes between
+$\mathrm{pop}$ and $2\,\mathrm{pop}$ evaluations rather than exactly
+$\mathrm{pop}$, so the loop may exhaust the budget before $t=T$. The final $t/T$ is
+therefore run-specific and lies between $D/(2D-1)$ (about one half) and one; the
+driver did not log it, and we report this as a reporting limitation rather than
+reconstructing a value after the fact.
+
+\paragraph{Artificial bee colony (ABC).}
+ABC uses $SN=\mathrm{pop}/2=25$ food sources. Each food source is updated by a
+single-coordinate mutation,
+\begin{equation}
+  v_{iq}=x_{iq}+\varphi\,(x_{iq}-x_{kq}),\qquad \varphi\sim U(-1,1),
+  \label{eq:abc}
+\end{equation}
+with $q$ a uniformly chosen coordinate and $k\ne i$ a uniformly chosen other food
+source, followed by clipping to $[0,1]$; the new point replaces the old one on strict
+improvement. The colony runs in three phases per cycle: employed bees update each
+source, onlooker bees select sources by roulette on fitness $1/(1+\max(F,0))$ and
+apply the same mutation, and scout bees reinitialise any source whose trial counter
+exceeds the limit $SN$. Each mutation and each scout reinitialisation costs one
+evaluation.
+
+\subsection{League 2: mathematical and neighbourhood-based arms}
+\label{sec:league2}
+
+\paragraph{Simulated annealing (SA).}
+SA is a single-solution sampler. It starts from $x\sim U(0,1)^D$ and a temperature
+that decreases geometrically from $T_0=1$ to $10^{-4}$ over the budget, so at
+evaluation count $n$ the temperature is
+$T=T_0(T_1/T_0)^{n/M}$. Following the classic formulation \cite{Kirkpatrick1983},
+the proposal is an isotropic Gaussian step on all coordinates,
+\begin{equation}
+  x'=\operatorname{clip}\bigl(x+\sigma\sqrt{T}\,\xi,\ 0,\ 1\bigr),
+  \qquad \xi\sim N(0,I_D),
+  \label{eq:sa}
+\end{equation}
+with $\sigma=0.1$; it is accepted when $f(x')\le f(x)$ or, otherwise, with
+probability $\exp(-(f(x')-f(x))/T)$. A proposal is evaluated once; SA is the only arm
+that does not use the shared four-move neighbourhood.
+
+\paragraph{Tabu search (TS).}
+TS starts from a random solution and the global best. At each iteration it draws ten
+neighbouring candidates from the shared move set. A move is tabu when it was applied
+within the last $\ell=\max(1,\lfloor D/10\rfloor)$ iterations; its tabu attribute is
+the move kind and its coordinates, stored with an expiry iteration. The best
+non-tabu candidate is chosen (if every candidate is tabu, the best candidate is taken
+anyway), and a tabu candidate is also taken when it improves the global best
+(aspiration). The chosen move is applied even when it worsens the current solution,
+and the global best is updated when the new solution improves it.
+
+\paragraph{Variable neighbourhood search (VNS).}
+VNS starts from a random solution. The neighbourhood index $k\in\{1,2,3,4\}$ selects
+one of the shared moves N1--N4 as the shake: a neighbour is sampled with move $k$ and
+evaluated, then a first-improvement descent over N1--N4 is run from it. The scan
+restarts at N1 after every improving move and stops when a full pass finds no
+improvement. If the descent improves the current solution, the new solution is
+accepted and $k$ is reset to 1; otherwise $k$ is advanced cyclically to
+$k\bmod 4+1$. The global best is tracked separately.
+
+\paragraph{Differential evolution (DE).}
+DE uses the DE/rand/1/bin scheme with $F=0.5$ and $CR=0.9$. For each individual $i$ a
+donor is formed from three distinct randomly chosen individuals other than $i$,
+$v=x_{r_1}+F(x_{r_2}-x_{r_3})$. A trial vector takes coordinates from the donor with
+probability $CR$ and from $x_i$ otherwise, with one randomly forced donor coordinate;
+the trial replaces $x_i$ when its fitness is no worse. One trial is evaluated per
+individual per generation, and the evaluation counter clips coordinates outside the
+unit box.
+
+\paragraph{Memetic algorithm (MA).}
+MA uses the same genetic skeleton as the GA arm: population size 50, two elites kept
+unchanged, binary tournament of size three for parent selection, simulated binary
+crossover with $\eta=20$ and probability $0.9$, and polynomial mutation with
+$\eta=20$ and per-coordinate probability $1/D$. One child is created for each
+non-elite slot, and the offspring replace the non-elite parents after evaluation. In
+addition, once per generation the best offspring undergoes a bounded
+first-improvement descent over the shared moves N1--N4, with local budget
+$\max(4,\mathrm{pop}//2)=25$ evaluations, when the global budget still allows it.
+Because the GA skeleton is identical to the standalone GA, the difference between GA
+and MA isolates the effect of this bounded memetic step.
+
+\subsection{Arms outside the league test}
+\label{sec:outside}
+
+\paragraph{Genetic algorithm baseline (GA).}
+GA has a population of \PopSize{} random-key vectors. Two elites are copied
+unchanged to the next generation. For each of the remaining slots, two parents are
+chosen by binary tournament of size three, recombined by simulated binary crossover
+with $\eta=20$ (applied with probability $0.9$), and one of the two children is chosen
+uniformly and mutated by polynomial mutation with $\eta=20$ and per-coordinate
+probability $1/D$. All non-elite offspring are evaluated, replace their parents, and
+the new population becomes the current generation. GA is the baseline solver
+of the source formulation, so its coding, decoding and penalty are exactly the shared
+ones.
+
+\paragraph{Karma--Dharma Optimizer (KDO).}
+KDO is a population metaheuristic with adaptive parameter memory and a cosmic memory
+of successful displacements \cite{Moodi2026}. Its implementation is a faithful port
+of the reference MATLAB code with the published settings: population 50, historical
+memory size $H=5$, cosmic memory size 25, initial $M_{KR}=0.7$ and $M_{TP}=0.5$, and
+a dynamic Nirvana limit decreasing from 100 to 10 over the run. Each agent stores its
+personal best, a stagnation counter and adaptive parameters $(KR_i,TP_i)$, drawn per
+iteration from the historical memory with Gaussian perturbation and clipped to
+$[0,1]$.
+
+At iteration $t$ of a maximum of $T$ iterations the Nirvana limit is
+$NL(t)=\mathrm{round}(100-90\,t/T)$. For each agent:
+\begin{enumerate}
+  \item with probability $KR_i$ the \emph{Karma} (exploitation) step is taken. Let
+        $\alpha_i=(f_i-f_{\text{best}})/(f_{\text{worst}}-f_{\text{best}})$, with
+        $\alpha_i=0.5$ when the population is flat, and $\beta_i=1-\alpha_i$. The
+        proposal is
+        $X_i+\bigl[\alpha_i(P_i-X_i)+\beta_i(g-X_i)\bigr]\odot\xi$ with
+        $\xi\sim N(0,I_D)$;
+  \item otherwise the \emph{Dharma} (memory-guided exploration) step is taken. Two
+        records are drawn uniformly from the cosmic memory, and their
+        gain-weighted average $T_r$ forms a trend; when fewer than two records exist,
+        $T_r\sim N(0,I_D)$. The proposal is $g+\gamma T_r$ with
+        $\gamma\sim U(0.5,1)$;
+  \item the proposal then undergoes \emph{Karmic Inheritance}, a binomial crossover
+        with the current agent at rate $TP_i$ and one forced random coordinate, and
+        is clipped to $[0,1]^D$;
+  \item the candidate is evaluated. On strict improvement the agent moves, its
+        stagnation counter resets, the displacement--gain pair is written to the
+        cosmic memory (or replaces a random record when full), the personal and
+        global bests are updated, and the successful $(KR_i,TP_i)$ values are
+        recorded;
+  \item otherwise the stagnation counter is incremented. If it reaches $NL(t)$, the
+        agent is reinitialised uniformly in $[0,1]^D$ and the new point is evaluated;
+        this rebirth costs one evaluation, as in the reference code.
+\end{enumerate}
+After each iteration the mean successful $KR$ and $TP$ values (if any) are written to
+the next slot of the circular historical memory. All three KDO operators therefore
+use the same shared objective, counter and box; the only KDO-specific elements are
+its parameter and memory mechanisms.
+
+%==============================================================================
+\section{Experimental design}
+\label{sec:design}
+
+\subsection{Instances, seeds and budget}
+\label{sec:instances}
+
+Table~\ref{tab:instances} lists the \NInstances{} instances with their dimension,
+budget NFE $=\BudgetPerDim{}\cdot D$, the best cost found by any arm, the number of
+runs that reached it, and the median wall-clock time of one run. All arms are run on
+all instances with the seeds \SeedFirst--\SeedLast, giving \NRuns{} runs,
+\RunsPerInstance{} per instance, and \TotalEvals{} objective evaluations in total.
+The random stream is the MATLAB-compatible Mersenne Twister, restarted at the same
+seed for every arm. With seed $s$ the population arms of size \PopSize{} (PSO, GWO,
+WOA, HHO, DE, GA, MA, KDO) therefore start from the same \PopSize{} random-key
+vectors, ABC uses the first 25 of those vectors as food sources, and the
+single-solution arms SA, TS and VNS start from the first of them using their own
+subsequent random draws. Divergence after these initial points is the algorithm's own
+doing. Not all arms open on the same initial pool: SA, TS and VNS start from a single
+point and ABC from 25 sources, which is part of the difference between the arms. Table~\ref{tab:instances} uses best-known cost as the
+lowest value observed among all \NRuns{} runs; it is a best-known value, not a
+certified optimum.
+
+\begin{table}[H]
+\centering
+\caption{The \NInstances{} instances ($n$ tasks, $m$ models, dimension $D=n\cdot m$,
+budget NFE $=\BudgetPerDim{}\cdot D$), best-known cost, runs that reached it (out of
+\RunsPerInstance{} runs per instance), and median wall-clock time per run (clean
+timers only). Auto-generated from the raw result file.}
+\label{tab:instances}
+\small
+\setlength{\tabcolsep}{4pt}
+\input{generated/instances.tex}
+\end{table}
+
+\subsection{Budget calibration}
+\label{sec:calibration}
+
+The budget $\BudgetPerDim{}\cdot D$ was chosen with an exploratory pilot on
+\CalibSeeds{} seeds, \CalibArms{} arms and \CalibInstances{} instances
+(\CalibRecords{} records). Candidate budgets of 25, 50, 100 and 200 evaluations per
+decision variable were compared by the share of runs reaching the best value observed
+in the calibration data and by the mean RPD, both read from the stored best-so-far
+curves truncated at the candidate budget. Table~\ref{tab:calibration} reports each
+cell as ``success (\%) / mean RPD (\%)''; the full per-budget table is Supplementary
+Table~S26. One instance, \texttt{t111\_ocra2.0}, was run only up to $50\cdot D$
+because of run time and is marked ``--'' where the budget was not measured.
+
+\begin{table}[H]
+\centering
+\caption{Exploratory budget pilot on \CalibSeeds{} seeds, computed by truncating the
+stored curves of the same runs at each budget. Each budget cell is success rate
+(\%) / mean RPD (\%). The last column is the Spearman rank correlation between the
+per-arm median RPD ranking at $100\cdot D$ and at the largest measured budget of that
+instance ($200\cdot D$, or $50\cdot D$ for \texttt{t111\_ocra2.0}); ``n/a'' marks an
+undefined correlation caused by tied arm medians, ``--'' a budget that was not
+measured. The correlation is not independent evidence because the $100\cdot D$ point
+is a prefix of the larger-budget point.}
+\label{tab:calibration}
+\small
+\setlength{\tabcolsep}{3.5pt}
+\input{generated/calibration.tex}
+\end{table}
+
+The pilot is informative but not a substitute for independent runs at each budget,
+and it must be read with three caveats. First, truncating a stored curve at
+$\BudgetPerDim{}\cdot D$ reuses the same run and the same random stream at every
+candidate budget, so the RPD at $100\cdot D$ is a prefix of the RPD at $200\cdot D$
+and the rank correlation between the two is not independent evidence. Second, several
+arms have budget-dependent schedules (the SA temperature, the decreasing $a$ or
+energy coefficients of GWO, WOA and HHO, and the KDO Nirvana limit), so in
+independent runs a different budget would change the search trajectory, not only the
+observation time. Third, success rate and mean RPD generally improve from 25 to 200
+evaluations per variable (Table~\ref{tab:calibration}), showing that the smallest
+budgets are too short and that the curves have not fully flattened at $100\cdot D$;
+with only \CalibSeeds{} seeds the calibration is descriptive. What the pilot does
+show is that the arm ordering at $100\cdot D$ agrees fairly closely with the ordering
+of the same runs at the largest measured budget where the correlation is defined:
+$\rho$ ranges from \CalibRhoTTwoTwoMin{} to \CalibRhoTTwoTwoMax{} on the 22-task
+family and from \CalibRhoTSixOneMin{} to \CalibRhoTSixOneMax{} on the 61-task family;
+on \texttt{t19\_ocra3.0} it is \CalibRhoTOneNineThree. The correlation is undefined on
+\CalibRhoUndefined{} instances because all arm medians tie at the reference budget,
+and is defined on the remaining \CalibRhoDefined{}; for \texttt{t111\_ocra2.0} the
+comparison budget was not measured. Given these limits, the budget was fixed at \BudgetPerDim{}
+evaluations per decision variable for every arm and every instance as a compromise
+between run time and solution quality: a single 111-task run at $100\cdot D$ takes
+16--24 minutes (Section~\ref{sec:timing}), and doubling the budget to $200\cdot D$
+would roughly double the total cost of the study. We make no claim that
+$100\cdot D$ is a converged budget, and the ranking should be read with this
+limitation in mind.
+
+\subsection{Execution protocol and timings}
+\label{sec:timing}
+
+Each run uses the shared counter of Section~\ref{sec:penalty} and stops after exactly
+$M=\BudgetPerDim{}\cdot D$ evaluations. The driver stores for every run the final
+best penalised fitness, the best feasible cost and its layout (station per task and
+model), the 200-point convergence curve, the number of evaluations, the number of
+feasible evaluations and the wall-clock time. Before analysis the grid was checked:
+\NRuns{} unique (instance, algorithm, seed) triples; every instance--algorithm cell
+contains \NSeeds{} runs; every run has \BudgetPerDim{}\(\cdot D\) counted evaluations; every curve
+has \CurvePoints{} points; every curve is non-increasing; and every final best
+corresponds to a feasible layout (Section~\ref{sec:feasibility}). All \NRuns{} final
+layouts are feasible, so the reported best costs are actual layouts, not penalised
+values.
+
+Wall-clock time was measured with a high-resolution performance counter and is
+reported for information only; the comparison itself uses objective evaluations,
+which are equal for all arms. The machine's sleep intervals corrupted the timer of
+\DroppedTimers{} runs of \CorruptAlgo{} on \CorruptInstance, seeds
+\CorruptSeedFirst--\CorruptSeedLast: their recorded times average
+\CorruptTimerMeanHours{} hours and total \CorruptTimerTotalHours{} hours. Those seven
+timers are excluded from all time summaries, leaving 353 clean runs for KDO and 360
+for every other arm, but the objective values and curves of those runs are intact
+and are included in every performance analysis. Total clean CPU time is
+\TotalCpuHours{} hours; including the seven corrupted timers it is
+\TotalCpuHoursAll{} hours. Per-arm clean timing is listed in Supplementary
+Table~S27. In Table~\ref{tab:instances}, median run time grows from
+\TimeTOneNineMin--\TimeTOneNineMax{} seconds on the 19-task family, through
+\TimeTTwoTwoMin--\TimeTTwoTwoMax{} seconds on the 22-task family and
+\TimeTSixOneMin--\TimeTSixOneMax{} seconds on the 61-task family, to
+\TimeTOneOneOneMin--\TimeTOneOneOneMax{} seconds (about
+\TimeTOneOneOneMinMinutes--\TimeTOneOneOneMaxMinutes{} minutes) on the 111-task
+family. The slowest clean run is \SlowestRunAlgo{} on \texttt{t111\_ocra1.5}, seed
+\SlowestRunSeed, at \SlowestRunSeconds{} seconds, \SlowestRunRatio{} times the median
+of that instance; such tails reflect machine load and should not be read as algorithm
+differences.
+
+\subsection{Statistical analysis}
+\label{sec:stats}
+
+The unit of analysis is the per-run final penalised fitness. For every instance the
+best-known value $BK$ is the lowest fitness reached by any arm in the study, and the
+relative percentage deviation of a run is
+$RPD=100\,(\text{best}-BK)/BK$; zero is the best-known value. For each pair of
+instance and arm the median RPD over the \NSeeds{} seeds is computed. Per-instance
+ranks are assigned from these medians, with medians within a relative tolerance of
+$10^{-4}$ sharing their average rank; average ranks are fractional when ties span
+more than one position. Unless stated otherwise, ``rank'' means this per-instance
+rank and ``mean rank'' its average over the \NInstances{} instances.
+
+\paragraph{Friedman and Nemenyi tests.}
+Let $R_{aj}$ be the rank of arm $a$ on instance $j$, $k$ the number of arms and $N$
+the number of instances. The Friedman statistic
+\begin{equation}
+  \chi^2_F=\frac{12N}{k(k+1)}
+  \left[\sum_{a=1}^{k}\bar R_a^2-\frac{k(k+1)^2}{4}\right],
+  \qquad \bar R_a=\frac1N\sum_{j=1}^N R_{aj},
+  \label{eq:friedman}
+\end{equation}
+is computed with the tie correction produced by standard software
+\cite{Friedman1937}; for reference, the uncorrected value from the mean ranks is
+also reported. The Nemenyi critical difference
+\begin{equation}
+  CD=q_{\alpha}\sqrt{\frac{k(k+1)}{6N}}
+  \label{eq:cd}
+\end{equation}
+with $q_{0.05}=3.268$ for $k=12$ arms \cite{Nemenyi1963,Demvsar2006} gives the
+minimum difference between two mean ranks that can be declared significant at
+$\alpha=0.05$; mean ranks closer than $CD$ are not separated by the post-hoc test.
+
+The twelve instance blocks are not independent replicates: they are four task
+families crossed with three OCRA thresholds, the two larger families share the same
+best-known cost across thresholds, the three 19-task blocks have every arm tied at
+median zero, and \texttt{t22\_ocra3.0} is also fully tied at the median. A Friedman
+test that treats all twelve blocks as independent can therefore overstate the
+evidence. As a sensitivity check we repeat the Friedman test with one threshold per
+family ($N=4$ blocks, thresholds 1.5, 2.0 and 3.0 separately): the statistic is
+$\chi^2=\FriedmanSensChiOneFive$ ($p=\FriedmanSensPOneFive$) at threshold 1.5,
+$\chi^2=\FriedmanSensChiTwo$ ($p=\FriedmanSensPTwo$) at 2.0 and
+$\chi^2=\FriedmanSensChiThree$ ($p=\FriedmanSensPThree$) at 3.0. The evidence for
+differences between arms is thus driven mainly by the 2.0 threshold and is weaker
+than the primary test suggests. Applying Holm's correction to these three tests
+gives a smallest adjusted $p$ of \FriedmanSensPHolmMin, so none reaches 0.05;
+moreover, with $N=4$ blocks the asymptotic $\chi^2$ approximation is unreliable.
+These sensitivity tests are therefore descriptive and should not be read as robust
+independent confirmation.
+
+\paragraph{Pairwise effect sizes and adjusted tests.}
+For two arms $X$ and $Y$ on one instance, the $A_{12}$ effect size estimates
+$P(\mathrm{RPD}_X<\mathrm{RPD}_Y)$ with ties counted as one half:
+\begin{equation}
+  A_{12}=\frac{1}{n_Xn_Y}\sum_{x\in X}\sum_{y\in Y}
+  \left(\mathbf{1}[x<y]+\tfrac12\mathbf{1}[x=y]\right),
+  \label{eq:a12}
+\end{equation}
+where $n_X=n_Y=\NSeeds$. Values above $0.56$, $0.64$ and $0.71$ indicate small,
+medium and large effects; values above $0.5$ favour $X$ \cite{Vargha2000}. For every
+instance and every unordered pair of arms (66 pairs), a two-sided Mann--Whitney test
+is applied to the final RPD values, and the $p$-values are adjusted by Holm's
+step-down procedure within that instance \cite{Holm1979}. Thus \HolmPairsMax{}
+pairwise tests are screened in \NInstances{} families of 66, and a pair is called
+significant when its Holm-adjusted $p$-value is below $0.05$. The complete matrices
+are in Supplementary Tables~S2--S25.
+
+\paragraph{League tests.}
+The Kruskal--Wallis statistic for comparing two groups of sizes $n_1$ and $n_2$ is
+\begin{equation}
+  H=\frac{12}{n(n+1)}\sum_{g=1}^{2}\frac{R_g^2}{n_g}-3(n+1),
+  \qquad n=n_1+n_2,
+  \label{eq:kw}
+\end{equation}
+with $R_g$ the sum of pooled ranks in group $g$ and the standard tie correction
+\cite{Kruskal1952}. Three versions are reported. (i) The primary test operates on
+the algorithm level: for each instance the five median RPDs of League~1 are compared
+with the five median RPDs of League~2. When all ten medians are equal the statistic
+is $0/0$ and undefined; such instances are marked ``--'' in Table~\ref{tab:league}
+and excluded from the count of defined tests. (ii) The global test compares the five
+mean ranks of the arms in each league, using the \NInstances{}-instance mean rank as
+one value per algorithm. (iii) The pooled-run version pools the 150 run RPDs of each
+league per instance; because runs of the same algorithm are not independent, this
+line is pseudo-replicated, shown separately below the rule and used only as a
+diagnostic, never as evidence about leagues.
+
+\paragraph{Success trajectories, final RPD and absolute-gap profiles.}
+Each run stores its best-so-far fitness on the \CurvePoints-point evaluation grid.
+We do not plot the median best-so-far fitness curves: almost every arm reaches a
+feasible near-best plateau early, so those curves overlap and remain nearly flat,
+while the informative difference is how many runs reach the best-known cost and how
+early they do so. Instead, for every instance the left panel of
+Figure~\ref{fig:conv} (and of Supplementary Figures S1--S11) gives the percentage of
+runs whose best-so-far fitness at each checkpoint is at most $BK$; the right panel
+gives the distribution of final RPD as boxplots. Success rate at the end of the run
+is therefore the percentage of runs of an arm whose final best equals $BK$, the
+quantity shown in the right-hand heatmap of Figure~\ref{fig:heatmaps}. We also use
+an absolute-gap variant of performance profiles \cite{Dolan2002}: for a tolerance
+$\tau\ge0$ in RPD percentage points, the curve gives the fraction of instances on
+which an arm's median RPD is at most $\tau$ above the smallest median RPD attained
+by any arm on that instance. The classical Dolan--Mor\'e ratio is undefined on the
+nine instances where the best median RPD is exactly zero, which is why the additive
+gap is used. These views are descriptive and complement the tests. We also avoid
+summarising progress by an area under a median fitness curve, because a linear-time
+integral is dominated by the early feasible checkpoint and is not informative.
+
+%==============================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Overall ranking}
+\label{sec:overall}
+
+The per-instance ranks and mean ranks of the twelve arms are given in
+Table~\ref{tab:ranking}, and the mean ranks are displayed with the Nemenyi critical
+difference in Figure~\ref{fig:cd}. The Friedman test over the twelve blocks rejects
+the null hypothesis of equal performance ($\chi^2=\FriedmanChi$, $p=\FriedmanP$; the
+uncorrected value from the mean ranks is \FriedmanChiRaw{} and the maximum attainable
+value with \NInstances{} instances and \NAlgos{} arms is \ChiTwoMax, so the
+tie-corrected statistic is consistent with the design). HHO has the lowest mean rank
+(\MeanRankHHO), followed by SA and TS (\MeanRankSA{} each), PSO (\MeanRankPSO) and
+KDO (\MeanRankKDO). The middle of the table contains DE (\MeanRankDE), VNS
+(\MeanRankVNS), WOA (\MeanRankWOA), the GA baseline (\MeanRankGA) and MA
+(\MeanRankMA); ABC (\MeanRankABC) and GWO (\MeanRankGWO) are last. Because the
+blocks are not independent, however, the Friedman evidence is weaker than the
+$p$-value suggests: with one threshold per family the test is nominally significant
+only at threshold 2.0 ($\chi^2=\FriedmanSensChiTwo$, unadjusted
+$p=\FriedmanSensPTwo$) and not at 1.5 ($p=\FriedmanSensPOneFive$) or 3.0
+($p=\FriedmanSensPThree$); after Holm correction over the three threshold tests the
+smallest adjusted $p$ is \FriedmanSensPHolmMin, and the $\chi^2$ approximation with
+only $N=4$ blocks is weak. We therefore do not treat the sensitivity analysis as
+robust independent confirmation.
+
+The Nemenyi critical difference is \NemenyiCD, while the total spread between the
+best and worst mean ranks is \RankSpread. No pair of mean ranks differs by more than
+the critical distance, so the post-hoc test does not separate any two arms. The
+Friedman result therefore must be read as ``the arms differ somewhere in the
+design'', not as a complete ordering of the twelve methods. HHO's lead over second
+place is only \MeanRankHHO{} versus \MeanRankSA{} mean-rank units, far below $CD$;
+its advantage is not a uniform dominance across instances but a concentration of
+strong results on the largest family (Section~\ref{sec:families}).
+Table~\ref{tab:alt_summary} makes the dependence on the summary metric explicit. By
+mean RPD over the twelve instances PSO is first (\MeanRPTop\%) and HHO is
+\MeanRPHHOPos{}th (\MeanRPHHO\%); without the 111-task family SA and TS tie for the
+best mean rank (\MeanRankExTOneOneOneTop{} each), HHO's mean rank rises to
+\MeanRankExTOneOneOneHHO{} (position \MeanRankExTOneOneOneHHOPos{}), and PSO, KDO, SA
+and TS all have a lower mean RPD than HHO. HHO's first place in the mean-rank table
+is therefore produced by the three 111-task blocks, where the other eleven arms all
+tie behind it (Section~\ref{sec:median}), and not by a general advantage on the
+remaining nine instances. The two summaries answer different questions: mean rank
+rewards an arm that is rarely poor on any family, while mean RPD is dominated by the
+largest relative deviations of the individual runs.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{CD_diagram.png}
+\caption{Critical-difference diagram on mean ranks (lower is better). Dots are mean
+ranks; the horizontal rule and the shaded band mark the Nemenyi critical difference
+$CD=\NemenyiCD$ from the best arm (HHO). Every arm lies inside the band, so no pair
+is separated at $\alpha=0.05$. Colours mark League~1 (red), League~2 (blue) and the
+arms outside the leagues (green).}
+\label{fig:cd}
+\end{figure}
+
+\begin{sidewaystable}[p]
+\centering
+\caption{Per-instance ranks by median RPD and mean ranks (1 = best).
+Auto-generated from the raw result file.}
+\label{tab:ranking}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\input{../tables/ranking.tex}
+\end{sidewaystable}
+
+\begin{table}[H]
+\centering
+\caption{Ranking sensitivity: mean rank over the \NInstances{} instances, mean rank
+excluding the three 111-task instances, mean RPD over the \NInstances{} instances,
+and position by mean RPD. For the mean rank without the 111-task family, SA and TS
+tie at \MeanRankExTOneOneOneTop. Auto-generated from the raw result file.}
+\label{tab:alt_summary}
+\small
+\setlength{\tabcolsep}{4pt}
+\input{generated/alt_summary.tex}
+\end{table}
+
+\subsection{Arm-level summary and family structure}
+\label{sec:families}
+
+Table~\ref{tab:arm_summary} aggregates the behaviour of every arm. Its columns
+summarise the mean rank; the number of instances on which the arm's median RPD is
+zero; the number of individual runs (out of 360) that reach the instance's best-known
+cost; the same count restricted to the 90 runs on the 111-task family; and the
+average share of evaluations that produce a feasible layout. Table~\ref{tab:family}
+resolves the mean rank by task family.
+
+\begin{table}[H]
+\centering
+\caption{Arm-level summary over \NInstances{} instances and \NSeeds{} seeds per
+instance. ``Runs at best'' counts runs whose final fitness equals the best-known cost;
+``Feasible evals'' is the mean percentage of evaluations that decode to a feasible
+layout; ``Feasible'' here is not the final-solution feasibility, which is 100\% for
+all arms. Auto-generated from the raw result file.}
+\label{tab:arm_summary}
+\small
+\setlength{\tabcolsep}{4pt}
+\input{generated/arm_summary.tex}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Mean rank of each arm within each task family (average of its per-instance
+ranks over the three thresholds), and overall mean rank. Best value in a column is
+bold when the arms differ. Auto-generated from the raw result file.}
+\label{tab:family}
+\small
+\setlength{\tabcolsep}{4pt}
+\input{generated/family_ranks.tex}
+\end{table}
+
+Four patterns emerge. First, the 19-task family is too easy to discriminate: all
+twelve arms tie at the same mean rank of \FamRankHHOTOneNine{} (each instance has
+all medians at zero, so every arm receives the average rank \TiedArmsTOneNine/2),
+and the family contributes no information to the ranking. Second, the 22-task family
+has a broad top tie: six arms (PSO, SA, TS, VNS, DE and KDO) share the best family
+rank of \FamRankPSOTTwoTwo, HHO is in seventh position at \FamRankHHOTTwoTwo, and the
+three worst arms there are ABC, MA and GWO; the gradients on
+\texttt{t22\_ocra2.0} and \texttt{t22\_ocra3.0} are then dominated by medians that
+are tied across most arms (Section~\ref{sec:median}). Third, the 61-task family
+separates the arms most sharply: SA and TS share the best family rank
+(\FamRankSATSixOne), PSO follows, and KDO is fourth; the two weakest arms are GWO and
+ABC. Fourth, the 111-task family separates HHO from the rest: HHO is first on each of
+the three thresholds (mean family rank \FamRankHHOTOneOneOne) and all other eleven
+arms tie at mean rank \FamRankOtherTOneOneOne{} (they share ranks 2--12). The
+distribution behind that tie is nevertheless two-point: on \texttt{t111\_ocra2.0}
+every non-HHO arm has more than half of its runs at cost \TOneOneOneOffCost{} (RPD
+\TOneOneOneOffRPD\%, which sets the median); the remaining runs are mostly at the
+best-known cost \BKCostTOneOneOneTwo, with a few outlier runs in between (ABC and DE
+have only outliers among their few non-modal runs). HHO reaches
+the best-known cost in \TOneOneOneHHOSuccMin--\TOneOneOneHHOSuccMax\% of its runs, SA in
+\TOneOneOneSASuccMin--\TOneOneOneSASuccMax\%, and HHO's mean RPD is
+\TOneOneOneHHOMeanRPDMin--\TOneOneOneHHOMeanRPDMax\% against \TOneOneOneSAMeanRPDMin--\TOneOneOneSAMeanRPDMax\%
+for SA. At threshold 2.0 the success rates are \TOneOneOneSuccTwoHHO\% for HHO,
+\TOneOneOneSuccTwoSA\% for SA, \TOneOneOneSuccTwoPSO\% for PSO and \TOneOneOneSuccTwoWOA\% for WOA,
+which is why the final-RPD boxplots of SA, PSO and WOA also start at zero even though
+their medians sit at \TOneOneOneOffRPD. Yet the Holm-adjusted pairwise tests separate HHO
+from SA and WOA in \HHOsigTOneOneOnevsSA{} and \HHOsigTOneOneOnevsWOA{} of the three
+111-task instances, and from PSO and TS in \HHOsigTOneOneOnevsPSO{} instance each: the
+advantage is clear in the medians but not statistically uniform at \NSeeds{} runs per
+cell. Consequently HHO shares the largest number of zero-median instances
+(\ZeroMedianHHO{} of \NInstances) with SA and TS, and has the largest number of runs at
+best on the 111-task family
+(\FamilyTOneOneOneBestRuns{} of 90), ahead of the next arm,
+\FamilyTOneOneOneNextArm{} with \FamilyTOneOneOneNextRuns. On the whole benchmark SA reaches the best-known cost in
+the largest number of individual runs (\RunsAtBestSA{}), ahead of TS
+(\RunsAtBestTS), PSO (\RunsAtBestPSO) and HHO (\RunsAtBestHHO), which shows that
+mean rank and raw success counts summarise different aspects of performance.
+
+\subsection{Median RPD on the individual instances}
+\label{sec:median}
+
+Table~\ref{tab:median} displays the median RPD of every arm on every instance; the
+full distribution (best, mean, standard deviation, median, worst, rank and final
+feasibility) is in Supplementary Table~S1. The table makes the concentration of
+success visible. On all three 19-task instances every arm has median RPD 0.000,
+because at least half of the runs of every arm reach the best-known cost.
+
+On the 22-task family the picture depends strongly on the OCRA threshold. At
+\texttt{t22\_ocra1.5} the top median is 0.413, shared by SA, TS, PSO, KDO, DE and VNS;
+HHO is next at 1.653, while the weakest medians are above 4 (GA, MA, ABC, GWO). At
+\texttt{t22\_ocra2.0} nine arms share the best median of 2.212, while MA, ABC and GWO
+have strictly larger medians; at \texttt{t22\_ocra3.0} all twelve arms have the same
+median of 2.315 and receive identical ranks. The best-known cost itself falls from
+\BKCostTTwoTwoOneFive{} to \BKCostTTwoTwoTwo{} and \BKCostTTwoTwoThree{} across the
+thresholds, so the looser ergonomic bound does not make the instance easy: only a
+small fraction of runs reaches the best-known value, and those runs are concentrated
+in the arms at the top of the table. This is a case where median ranks hide
+differences that are visible in mean RPD, success trajectories and final-RPD
+distributions (Figure~\ref{fig:conv} and Supplementary Figures).
+
+On the 61-task family the best-known cost is the same at every threshold
+(\BKCostTSixOneOneFive), and the medians are more differentiated: SA and TS reach
+zero median RPD at all three thresholds; PSO reaches zero at 2.0 and 3.0 and is
+slightly above zero at 1.5; KDO has medians below 0.4 and zero at 3.0; HHO is best
+at none of the 61-task medians despite its overall lead, and GWO and ABC have the
+largest medians at all three thresholds. On the 111-task family the pattern is
+stark in the medians: HHO has median RPD 0.000 at all three thresholds and every
+other arm has median \TOneOneOneOffRPD{} at all three thresholds, again with identical
+best-known cost (\BKCostTOneOneOneTwo). The success-rate heatmap
+(Figure~\ref{fig:heatmaps}, right) and the success trajectories of
+Figure~\ref{fig:conv} show that the gap is not a single outlier but a difference in
+the share of runs reaching the best-known cost. On \texttt{t111\_ocra2.0}, HHO's
+success trajectory ends at \TOneOneOneSuccTwoHHO\%, while SA, PSO and WOA end at
+\TOneOneOneSuccTwoSA, \TOneOneOneSuccTwoPSO{} and \TOneOneOneSuccTwoWOA\%. The
+right-hand boxplots are two-point mixtures rather than a common positive offset:
+every other arm has more than half of its runs at cost \TOneOneOneOffCost{} (RPD
+\TOneOneOneOffRPD), but the lower quartile of SA, PSO and WOA also sits at zero
+because those arms reach the best-known cost in the stated shares of their runs.
+
+\begin{sidewaystable}[p]
+\centering
+\caption{Median RPD (\%) of every arm on every instance over \NSeeds{} runs; zero is
+the best-known cost. Best value in a column is bold when the arms differ.
+Auto-generated from the raw result file.}
+\label{tab:median}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\input{generated/median_rpd.tex}
+\end{sidewaystable}
+
+\subsection{Pairwise effect sizes and significance}
+\label{sec:pairwise}
+
+Of the \HolmPairsMax{} pairwise comparisons (every arm pair on each of \NInstances{}
+instances), \HolmSigPairs{} remain significant at the 0.05 level after Holm
+adjustment within the instance, i.e.\ \HolmSigPct\% of all pairs
+(Supplementary Tables S2--S25). The counts differ by family: \HolmSigTOneNine{}
+significant pairs on the 19-task family, \HolmSigTTwoTwo{} on the 22-task family,
+\HolmSigTSixOne{} on the 61-task family and \HolmSigTOneOneOne{} on the 111-task
+family. Pairwise tests on \NSeeds{} runs per cell are more powerful than the
+rank-based Nemenyi post-hoc on twelve instances, which explains why many individual
+pairs are significant while no pair of mean ranks differs by more than the Nemenyi
+distance.
+
+Table~\ref{tab:holm_arm} tallies the significant pairs for each arm. GWO and ABC
+are involved in the largest number of significant pairs (\HolmIncGWO{} and
+\HolmIncABC) and win none of them, which agrees with their position at the bottom of
+the mean-rank table. HHO has the largest number of significant wins
+(\HolmWinTop), followed by TS, PSO, SA and KDO; KDO is involved in \HolmIncKDO{}
+significant pairs and wins \HolmWinKDO{} of them, against \HolmLossKDO{} losses.
+The win/loss split also shows that an arm can be middling in mean rank yet win most
+of its significant comparisons: VNS, for example, is involved in only
+\HolmIncVNS{} significant pairs and wins \HolmWinVNS{} of them. The complete $A_{12}$
+matrices are in Supplementary Tables S2--S13 and the Holm-adjusted $p$-value matrices
+in Supplementary Tables S14--S25.
+
+\begin{table}[H]
+\centering
+\caption{Per-arm summary of Holm-significant pairwise comparisons out of
+\HolmPairsMax{} tests. ``Pairs'' counts significant comparisons in which the arm is
+involved; ``Wins'' (``Losses'') counts those in which the arm has the lower (higher)
+median RPD; exact ties are counted in neither. ``Instances at best median'' is the
+number of instances on which the arm attains the smallest median RPD. All entries are
+generated macros checked by the audit.}
+\label{tab:holm_arm}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Arm & League & Mean rank & Instances at best median & Pairs & Wins & Losses \\
+\midrule
+HHO & 1 & \MeanRankHHO & \ProfileBestHHO/\NInstances & \HolmIncHHO & \HolmWinHHO & \HolmLossHHO \\
+SA & 2 & \MeanRankSA & \ProfileBestSA/\NInstances & \HolmIncSA & \HolmWinSA & \HolmLossSA \\
+TS & 2 & \MeanRankTS & \ProfileBestTS/\NInstances & \HolmIncTS & \HolmWinTS & \HolmLossTS \\
+PSO & 1 & \MeanRankPSO & \ProfileBestPSO/\NInstances & \HolmIncPSO & \HolmWinPSO & \HolmLossPSO \\
+KDO & 0 & \MeanRankKDO & \ProfileBestKDO/\NInstances & \HolmIncKDO & \HolmWinKDO & \HolmLossKDO \\
+DE & 2 & \MeanRankDE & \ProfileBestDE/\NInstances & \HolmIncDE & \HolmWinDE & \HolmLossDE \\
+VNS & 2 & \MeanRankVNS & \ProfileBestVNS/\NInstances & \HolmIncVNS & \HolmWinVNS & \HolmLossVNS \\
+WOA & 1 & \MeanRankWOA & \ProfileBestWOA/\NInstances & \HolmIncWOA & \HolmWinWOA & \HolmLossWOA \\
+GA & 0 & \MeanRankGA & \ProfileBestGA/\NInstances & \HolmIncGA & \HolmWinGA & \HolmLossGA \\
+MA & 2 & \MeanRankMA & \ProfileBestMA/\NInstances & \HolmIncMA & \HolmWinMA & \HolmLossMA \\
+ABC & 1 & \MeanRankABC & \ProfileBestABC/\NInstances & \HolmIncABC & \HolmWinABC & \HolmLossABC \\
+GWO & 1 & \MeanRankGWO & \ProfileBestGWO/\NInstances & \HolmIncGWO & \HolmWinGWO & \HolmLossGWO \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{League test}
+\label{sec:league}
+
+Table~\ref{tab:league} reports the Kruskal--Wallis comparison of League~1 and
+League~2, and Figure~\ref{fig:league} shows the two league mean ranks. At the primary
+level, the test is defined on \LeagueNDefined{} of the \NInstances{} instances and is
+not significant in any of them (\LeagueNSig{} of \LeagueNDefined{} at
+$\alpha=0.05$; the smallest $p$ is \LeagueMinP). The \LeagueNUndefined{} undefined
+instances are the three 19-task instances, where all twelve median RPDs are zero, and
+\texttt{t22\_ocra3.0}, where all twelve medians equal 2.315; with all five medians in
+each league identical the Kruskal--Wallis statistic has zero denominator and is
+mathematically undefined, which is recorded as ``--'' rather than as a
+non-significant result. On the eight instances with at least some variation, the
+better league according to the median alternates between League~2 (at
+\texttt{t22\_ocra1.5}, \texttt{t61\_ocra1.5}, \texttt{t61\_ocra2.0} and
+\texttt{t61\_ocra3.0}) and a tie, and League~1 is never better; but none of the
+differences is significant (smallest $p=\LeagueMinP$).
+
+Globally, the mean ranks of the two leagues are close (\LeagueMeanRankLOne{} for
+League~1 versus \LeagueMeanRankLTwo{} for League~2) and the difference is not
+significant ($H=\LeagueH$, $p=\LeagueP$). The pooled-run comparison, shown below the
+rule in Table~\ref{tab:league}, is significant in \LeaguePooledSig{} of
+\NInstances{} instances. It treats the 150 run RPDs of each league on an instance as
+independent observations; they are not, because runs of one algorithm share the same
+mechanism and only five algorithm identities define a league. This line is therefore
+pseudo-replicated and is not used as evidence. Its purpose is diagnostic: when the
+run-level sample is enlarged, within-algorithm differences become visible, but at the
+valid unit of analysis (the algorithm) no significant league effect is detected;
+with five arms per league this test has low power and cannot establish that the two
+leagues are equivalent.
+
+\begin{table}[H]
+\centering
+\caption{Kruskal--Wallis league test. Primary: five algorithm medians per league on
+each instance ($H$, $p$, medians, better league; ``--'' marks an undefined statistic
+when every median ties). Below the rule: pooled runs (supplementary,
+pseudo-replicated). Auto-generated.}
+\label{tab:league}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\input{../tables/league_kruskal.tex}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\textwidth]{league_comparison.png}
+\caption{Mean ranks of the two leagues. The difference is not significant
+(global Kruskal--Wallis, $H=\LeagueH$, $p=\LeagueP$).}
+\label{fig:league}
+\end{figure}
+
+\subsection{Success trajectories, final RPD and absolute-gap profiles}
+\label{sec:convergence}
+
+Figure~\ref{fig:heatmaps} shows the rank matrix (left) and the success rate, i.e.\
+the percentage of runs reaching the best-known cost (right), for every instance.
+The success-rate panel reveals how uneven success is: on the 19-task family success
+is 100\% in only \TOneNinePerfectOneFive{} arms at threshold 1.5, \TOneNinePerfectTwo{} at 2.0
+and \TOneNinePerfectThree{} at 3.0, and ranges from \TOneNineSuccMin\% to \TOneNineSuccMax\% over
+arms and thresholds; it is low on the 22-task family, especially at the 2.0 and 3.0
+thresholds; and on the 111-task family HHO stands out with a visibly higher success
+rate than the other arms. Figure~\ref{fig:profiles} gives the absolute-gap profiles
+on median RPD; the curves quantify how many instances each arm solves within $\tau$
+RPD percentage points of the best median RPD. At $\tau=0$ the profile value is the
+fraction of instances on which the arm attains the smallest median RPD; SA and TS
+reach the largest such fraction (\ProfileBestSA{} and \ProfileBestTS{} of
+\NInstances{} instances), HHO and PSO follow with \ProfileBestHHO{} and
+\ProfileBestPSO, and the weakest arms (ABC, GWO and MA) attain only
+\ProfileBestABC{} of \NInstances. At $\tau=0.5$ HHO reaches
+\GapProfHHOHalf{} of the instances, and PSO, SA, TS and KDO each reach
+\GapProfPSOHalf; at $\tau=2.0$ HHO reaches \GapProfHHOTwo{} while PSO, SA, TS and KDO
+reach all \NInstances{} instances. The profile thus shows the same message as
+Table~\ref{tab:alt_summary}: HHO's lead is a single-family effect, and several arms
+stay within two RPD percentage points of the best median on every instance.
+
+Figure~\ref{fig:conv} shows, for the representative large instance
+\texttt{t111\_ocra2.0}, the percentage of runs that have reached the best-known cost
+by each evaluation checkpoint (left) and the distribution of final RPD over the
+\NSeeds{} runs (right). The right-hand boxplots are two-point mixtures: HHO's final
+RPD is concentrated at zero, while every other arm has more than half of its runs at
+the positive offset \TOneOneOneOffRPD, although SA, PSO and WOA also have their lower
+quartile at zero. The left panel makes the limitation of median fitness curves
+visible: most arms reach the suboptimal plateau of cost \TOneOneOneOffCost{} (RPD
+\TOneOneOneOffRPD\%) early and stay there, so their median best-so-far fitness
+curves would overlap and look flat. The success trajectories separate them instead:
+HHO rises to \TOneOneOneSuccTwoHHO\%, while SA, PSO and WOA end at
+\TOneOneOneSuccTwoSA, \TOneOneOneSuccTwoPSO{} and \TOneOneOneSuccTwoWOA\% and the
+remaining arms end lower. The corresponding figures for the other eleven instances
+are provided as Supplementary Figures S1--S11.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{heatmaps.png}
+\caption{Left: rank by median RPD per instance (1 = best). Right: percentage of runs
+reaching the best-known cost of the instance (success rate).}
+\label{fig:heatmaps}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{performance_profiles.png}
+\caption{Absolute-gap profiles on median RPD. For tolerance $\tau$ (RPD percentage
+points), the curve gives the fraction of instances on which an arm's median RPD is at
+most $\tau$ above the smallest median RPD of that instance. The classical
+multiplicative Dolan--Mor\'e ratio is undefined here because the best median RPD is
+zero on nine of the twelve instances.}
+\label{fig:profiles}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{convergence_box_t111_ocra2.0.png}
+\caption{The 111-task family, threshold 2.0: percentage of runs that have reached the
+best-known cost by each evaluation checkpoint (left) and distribution of final RPD
+over \NSeeds{} runs (right). HHO is the only arm with a zero median RPD on this
+instance.}
+\label{fig:conv}
+\end{figure}
+
+\subsection{Feasibility and computation time}
+\label{sec:feasibility}
+
+All \RunsAllFeasible{} runs end with a feasible layout; the best penalised fitness of
+every run equals the cost of a layout that passes the independent validator. The
+share of \emph{evaluations} that decode to a feasible layout differs across arms and
+runs: averaged over all runs it is \FeasMeanPct\% with median \FeasMedianPct\%, a
+minimum of \FeasRateMinPct\% (run \FeasMinAlgo{} on \FeasMinInstance, seed
+\FeasMinSeed) and a maximum of \FeasRateMaxPct\%. Table~\ref{tab:arm_summary} gives
+the arm means: ABC has the lowest (\FeasMeanABC\%), followed by PSO
+(\FeasMeanPSO\%) and KDO (\FeasMeanKDO\%), while GA and GWO have the highest
+(\FeasMeanGA\% and \FeasMeanGWO\%). Feasibility of evaluations is thus not a proxy
+for search quality: GWO has a very high feasible rate yet the worst mean rank, and
+HHO has an intermediate feasible rate (\FeasMeanHHO\%) yet the best mean rank. The
+penalty value still guides the search through infeasible regions, so arms that spend
+more early evaluations on infeasible layouts are not necessarily disadvantaged.
+
+Computation time is reported in Table~\ref{tab:instances} (median run time per
+instance) and in Supplementary Table~S27 (per-arm summary over clean timers). Median
+run time grows with the instance dimension and with the cost of the decoder and its
+bounded repair: from \TimeTOneNineMin--\TimeTOneNineMax{} seconds on the 19-task
+family to \TimeTOneOneOneMin--\TimeTOneOneOneMax{} seconds (about
+\TimeTOneOneOneMinMinutes--\TimeTOneOneOneMaxMinutes{} minutes) on the 111-task
+family. Across arms, clean total CPU time ranges from about 35 to 42 hours per arm;
+KDO has 353 clean runs and \CorruptTimerTotalHours{} hours of corrupted timers that
+are excluded. The timing differences between arms are small relative to the
+difference between instance families, and the time spread within an instance reflects
+run-level variation in decoder repair activity and machine load. Since the evaluation
+budget is equal in counted calls, timing is not used to rank the arms.
+
+%==============================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{Who wins and why it is not a clean win.}
+HHO holds the lowest mean rank and is the only arm that solves the 111-task family
+to the best-known cost in median terms. Its advantage is therefore concentrated on
+the largest family: on the three 111-task blocks HHO is first and the other eleven
+arms tie behind it (all at mean rank 7.00), so it is a lead over a tied field rather
+than over clearly separated competitors. This is also why the lead should not be
+over-read. By mean RPD over all twelve instances HHO is only \MeanRPHHOPos{}th,
+without the 111-task family its mean rank is \MeanRankExTOneOneOneHHO{} (position
+\MeanRankExTOneOneOneHHOPos), and the pairwise Holm tests separate it from SA and WOA
+on none of the three 111-task instances. On the small instances the arms tie so often
+that ranks carry little information, and on the 61-task family SA and TS lead. The
+Friedman test over twelve blocks indicates that differences exist, but a sensitivity
+analysis with one threshold per family is significant only at threshold 2.0, and the
+Nemenyi distance is larger than the total spread of mean ranks. A reader who needs a
+single recommendation should read the rank table as a coarse grouping (HHO, SA, TS,
+PSO, KDO above DE, VNS, WOA, GA, MA, above ABC and GWO) rather than as a full
+ordering. The large number of significant pairwise comparisons
+(Section~\ref{sec:pairwise}) does not contradict the negative Nemenyi result:
+pairwise tests use \NSeeds{} runs per cell and exploit small but consistent
+differences, whereas Nemenyi asks whether twelve mean ranks over twelve instance
+blocks are separated as a whole.
+
+\paragraph{KDO and the GA baseline.}
+KDO ranks fifth (mean rank \KDOrank), behind HHO, SA, TS and PSO; it is therefore not in the
+top four by mean rank, although it wins \HolmWinKDO{} of the \HolmIncKDO{}
+Holm-significant pairs in which it is involved, against \HolmLossKDO{} losses. It is
+competitive on the median ranks but does not beat the best metaphor-based arm, and
+on the 111-task instances it trails HHO clearly. The GA baseline ranks ninth
+(mean rank \GArank). GA is the baseline solver of the source formulation; no arm was tuned per
+instance, so the comparison is uniform but not favourable to GA. Because every arm
+uses the same decoder and penalty by construction, this comparison cannot attribute
+the remaining differences to those components; what it shows is that neither KDO
+nor the source-formulation GA dominates when the search rules are the main
+difference.
+
+\paragraph{The league hypothesis.}
+We found no statistically significant association between league membership and
+performance in this benchmark. The primary Kruskal--Wallis test is non-significant on
+all eight defined instances and globally, with the two league means separated by less
+than one rank position. This is consistent with the methodological critique of
+metaphor-based algorithms \cite{Sorensen2015} and with a companion benchmark study on
+closed-form analog and mixed-signal design problems, which likewise found that the
+search mechanism tracked performance more closely than the league label
+\cite{Moodi2026EDA}. The result has a clear limitation: each
+league has five arms, so the test has low power, and a league label cannot capture
+algorithm quality; the placement of SA in League~2 is an acknowledged convention. The
+correct reading is cautious: there is no evidence that the metaphor class helps on
+this problem, and no evidence that it hurts either; with five arms per league this is
+an absence of evidence rather than evidence of absence. A test with more algorithms
+per league or a meta-regression over problem features would be needed to turn this
+null result into a general claim about metaphor-based search.
+
+\paragraph{The ergonomic constraint and what the instances test.}
+On the 61- and 111-task families the best-known cost is identical across all three
+thresholds: \BKCostTSixOneOneFive{} on the 61-task family and \BKCostTOneOneOneTwo{}
+on the 111-task family. With recovery factor $Fr_k=\RecoveryFactor$ in every station,
+the station-side OCRA index is $A_{kr}/(Fr_kB_{kr})$. Among layouts that attain the
+best-known cost, its largest value is \PeakRatioTSixOneOneFive, \PeakRatioTSixOneTwo{}
+and \PeakRatioTSixOneThree{} on \texttt{t61} at thresholds 1.5, 2.0 and 3.0, and
+\PeakRatioTOneOneOneOneFive, \PeakRatioTOneOneOneTwo{} and
+\PeakRatioTOneOneOneThree{} on \texttt{t111}; all are strictly below their
+thresholds, although the 1.5 values are only barely below the threshold.
+Thus even at 1.5 the OCRA bound is slack at every best-known layout of these two
+families. Tightening the bound from 3.0 to 1.5 reduces the number of runs that reach
+the best-known cost (Table~\ref{tab:instances}) but not the best-known cost itself.
+All six large-family instance cells therefore test balancing and duplication under a
+constraint that is inactive at the optimum; they cannot reveal a cost--ergonomic
+trade-off. Trade-off claims between cost and ergonomic load are testable only on the
+19- and 22-task families, and any claim that OCRA constraints drive the ranking on
+large instances is unsupported by this design.
+
+\paragraph{Practical implications.}
+For the 1.5--3.0 OCRA range and the four benchmark sizes studied here, a practitioner
+who wants a single solver at the \BudgetPerDim{}$\cdot D$ budget should consider HHO
+first when the largest instances dominate, and SA or TS when the 61-task family
+dominates; PSO and KDO are competitive alternatives (fourth and fifth in mean rank).
+Choosing an
+arm by its metaphor class is not supported by the data. The budget pilot of
+Section~\ref{sec:calibration} showed high rank correlation between the $100\cdot D$
+and $200\cdot D$ prefixes of the same pilot runs on the larger families, but that is
+not independent evidence and success was still improving at $200\cdot D$; the budget
+choice is therefore a practical compromise, not a claim that $100\cdot D$ is
+converged. The arm ordering should also not be used for fine distinctions near the
+top because of the wide Nemenyi critical difference. The success-rate and
+absolute-gap profile views complement the ranks and are preferable to an area under
+the median best-so-far fitness curve for this decoder, because almost every arm
+reaches a near-best feasible plateau within the first percent of the budget and a
+time integral would be dominated by that initial checkpoint.
+
+\paragraph{Threats to validity.}
+(i) All twelve arms were implemented in one code base from their descriptions; a
+different implementation or tuned parameters could change the ranking, although the
+shared infrastructure removes the usual confounds. Some implementations deviate from
+the original descriptions: GWO, WOA and HHO use greedy acceptance, PSO uses the
+constriction coefficients of Clerc and Kennedy with velocities clipped to $[-1,1]$,
+SA uses a geometric $\sigma\sqrt{T}$ Gaussian schedule, and GA and MA use two elites
+and SBX; these choices were fixed before the experiments and are documented in
+Section~\ref{sec:algorithms}. (ii) Parameters follow the cited sources where
+specified and are otherwise conventional values; an automatic tuning procedure such
+as irace was not carried out, and the population size is fixed at \PopSize{} for all
+population arms. (iii) SA uses an isotropic Gaussian move instead of the shared
+four-move set; this is a deliberate exception and means that SA's difference from TS,
+VNS and MA is not purely an acceptance-rule difference. (iv) The comparison covers
+one problem domain, four task sizes and three thresholds; the best-known cost is the
+best value observed in \NRuns{} runs, not a proven optimum, no MILP or lower bound was
+computed, and RPD is defined relative to that best-known value. (v) The OCRA bound is
+slack at the best-known layouts of the two larger families at all three thresholds,
+including 1.5 (the best-known cost is unchanged there), and the OCRA action inputs
+$a_{ijr}$ and $b_{ijr}$ are synthetic; the six large-family cells therefore cannot
+establish a cost--ergonomic trade-off or show that the ergonomic constraint drives
+the ranking. (vi) Seven
+wall-clock timers were corrupted by machine sleep and excluded from time summaries;
+all objective values of those runs are kept, and timing is not used for ranking.
+(vii) The pooled-run league test is pseudo-replicated and is reported only as a
+diagnostic; the primary test has five arms per league and low power, so a
+non-significant result is not evidence that league membership is irrelevant.
+(viii) The budget pilot of Section~\ref{sec:calibration} truncates stored curves of
+the same three-seed runs and is not an independent calibration at each budget;
+several arms have budget-dependent schedules, and no claim of convergence at
+$100\cdot D$ is made. (ix) The twelve instance blocks are not independent: three
+thresholds share each family, four blocks are fully tied at the median, and the
+one-threshold-per-family sensitivity test is only nominally significant at threshold
+2.0; with four blocks the $\chi^2$ approximation is weak, and after Holm correction
+over the three threshold tests no sensitivity result is significant. (x) HHO can
+exhaust its evaluation budget before reaching its nominal iteration limit $T$
+because Levy dives evaluate extra candidates, so its final $t/T$ lies between
+$D/(2D-1)$ and one and the energy coefficient need not reach zero. The driver did not
+record the final iteration index, so the exact $t/T$ per run is unavailable; future
+implementations should log it. (xi) The TS implementation stores and checks tabu
+attributes, but tabu activation and aspiration counts were not logged, so how often
+the memory changed a move is unknown.
+
+%==============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+We compared twelve metaheuristic arms for the mixed-model U-shaped assembly line
+balancing problem with OCRA ergonomic constraints under one encoding, one decoder,
+one penalty and one evaluation budget. The outcome is metric- and family-dependent.
+HHO has the lowest mean rank (\MeanRankHHO) and is the only arm that solves the
+111-task family to the best-known cost in median terms, but by mean RPD it ranks
+\MeanRPHHOPos{}th, and without the 111-task family its mean rank places it
+\MeanRankExTOneOneOneHHOPos{}th; SA and TS lead the 61-task family and share the
+second mean-rank place, PSO and KDO follow, and the GA baseline ranks \GArank{} (KDO
+\KDOrank). A Friedman sensitivity test with one threshold per family is only
+nominally significant at threshold 2.0 (unadjusted $p=\FriedmanSensPTwo$), is not
+significant after Holm correction over the three threshold tests (smallest adjusted
+$p=\FriedmanSensPHolmMin$), and relies on only four blocks; the evidence for
+differences between arms is therefore weaker than the primary twelve-block test
+suggests. No significant league effect was detected: the primary Kruskal--Wallis
+test is non-significant on all eight defined instances and globally, the four
+undefined instances are those where all arm medians tie, and the test has low power
+with five arms per league. The practical recommendation for the 1.5--3.0 OCRA range
+and the four benchmark sizes studied here is to use HHO when the 111-task family
+dominates, SA or TS when the 61-task family dominates, and not to select a method by
+its metaphor class. On the 61- and 111-task families the ergonomic constraint is
+slack at the best-known layouts at all three thresholds, including 1.5, so the
+best-known cost does not respond to the threshold; the OCRA action inputs are also
+synthetic. Future experiments should use measured ergonomic data, add instances
+where the OCRA bound is binding at the optimum, verify best-known costs with exact
+lower bounds, calibrate the budget with independent runs, tune parameters with one
+shared procedure, and speed up the decoder, which is the bottleneck of the large
+family.
+
+\paragraph{Reproducibility and supplementary material.}
+All results are regenerated from \texttt{results/\allowbreak raw.pkl}:
+\texttt{analysis\_ocra.py} produces the ranking, league, $A_{12}$ and Holm tables
+and the figures; \texttt{paper/\allowbreak build\_numbers.py} produces the numbers
+and summary tables quoted in this text; \texttt{paper/\allowbreak
+build\_calibration.py} produces the calibration tables; and
+\texttt{paper/\allowbreak audit\_paper.py} independently recomputes every reported
+quantity from the raw file and checks every generated table and macro. The
+benchmark grid is generated by \texttt{run\_experiments.py}. Before analysis the
+grid was checked:
+\NRuns{} unique (instance, algorithm, seed) triples, exactly $D\cdot\BudgetPerDim$
+counted evaluations in every run, and a \CurvePoints-point convergence curve in every
+record. The supplementary document contains the per-instance RPD longtable
+(Table~S1), all $A_{12}$ matrices (Tables S2--S13), all Holm-adjusted $p$-value
+matrices (Tables S14--S25), the full budget calibration (Table~S26), the per-arm
+timing summary (Table~S27) and the remaining success-trajectory/boxplot figures
+(Figures S1--S11).
+
+\paragraph{Data and code availability.}
+All four instance definitions (including the deterministic OCRA profile code in
+\texttt{ocra/data19.py}, \texttt{data22.py}, \texttt{data61.py} and
+\texttt{data111.py}), the raw result files (\texttt{raw.pkl},
+\texttt{raw\_calib.pkl}, \texttt{raw\_calib2.pkl}), the benchmark driver, the
+analysis, table-building and audit scripts, and the generated tables and figures are
+publicly available at
+\url{https://github.com/hosseinmoodi1/ocra-league-u-line}.
+The repository README gives the regeneration commands and the seed settings; no
+archival DOI is claimed.
+
+\paragraph{Conflict of interest.}
+KDO was proposed by the first author and co-authors \cite{Moodi2026}. To avoid a
+self-serving comparison, KDO is excluded from the league test, evaluated under exactly
+the same encoding, decoder, penalty, counter and evaluation budget as every other
+arm, and reported without favour, including its losses.
+
+%==============================================================================
+\begin{thebibliography}{99}
+\small
+
+\bibitem{Battaia2013} Battaïa, O., Dolgui, A. (2013). A taxonomy of line balancing
+problems and their solution approaches. \emph{International Journal of Production
+Economics}, 142(2), 259--277.
+
+\bibitem{Bean1994} Bean, J. C. (1994). Genetic algorithms and random keys for
+sequencing and optimization. \emph{ORSA Journal on Computing}, 6(2), 154--160.
+
+\bibitem{Boysen2007} Boysen, N., Fliedner, M., Scholl, A. (2007). A classification of
+assembly line balancing problems. \emph{European Journal of Operational Research},
+183(2), 674--693.
+
+\bibitem{Boysen2022} Boysen, N., Schulze, P., Scholl, A. (2022). Assembly line
+balancing: What happened in the last fifteen years? \emph{European Journal of
+Operational Research}, 301(3), 797--814.
+
+\bibitem{Bukchin2006} Bukchin, Y., Rabinowitch, I. (2006). A branch-and-bound based
+solution approach for the mixed-model assembly line-balancing problem for minimizing
+stations and task duplication costs. \emph{European Journal of Operational Research},
+174(1), 492--508.
+
+\bibitem{Clerc2002} Clerc, M., Kennedy, J. (2002). The particle swarm---explosion,
+stability, and convergence in a multidimensional complex space. \emph{IEEE
+Transactions on Evolutionary Computation}, 6(1), 58--73.
+
+\bibitem{Deb2000} Deb, K. (2000). An efficient constraint handling method for genetic
+algorithms. \emph{Computer Methods in Applied Mechanics and Engineering}, 186(2--4),
+311--338.
+
+\bibitem{Demvsar2006} Dem\v{s}ar, J. (2006). Statistical comparisons of classifiers
+over multiple data sets. \emph{Journal of Machine Learning Research}, 7, 1--30.
+
+\bibitem{Derrac2011} Derrac, J., Garc\'ia, S., Molina, D., Herrera, F. (2011). A
+practical tutorial on the use of nonparametric statistical tests as a methodology for
+comparing evolutionary and swarm intelligence algorithms. \emph{Swarm and
+Evolutionary Computation}, 1(1), 3--18.
+
+\bibitem{Dolan2002} Dolan, E. D., Mor\'e, J. J. (2002). Benchmarking optimization
+software with performance profiles. \emph{Mathematical Programming}, 91(2), 201--213.
+
+\bibitem{Friedman1937} Friedman, M. (1937). The use of ranks to avoid the assumption
+of normality implicit in the analysis of variance. \emph{Journal of the American
+Statistical Association}, 32(200), 675--701.
+
+\bibitem{Garcia2009} Garc\'ia, S., Molina, D., Lozano, M., Herrera, F. (2009). A
+study on the use of non-parametric tests for analyzing the evolutionary algorithms'
+behaviour: a case study on the CEC'2005 special session on real parameter
+optimization. \emph{Journal of Heuristics}, 15(6), 617--644.
+
+\bibitem{Gianassi2025} Gianassi, M., Leoni, L., Fantozzi, I. C., De Carlo, F.,
+Tucci, M. (2025). Mixed-model and multi-model assembly lines: a systematic literature
+review on resource management. \emph{Journal of Manufacturing Systems}, 82, 632--657.
+
+\bibitem{Glover1986} Glover, F. (1986). Future paths for integer programming and links
+to artificial intelligence. \emph{Computers \& Operations Research}, 13(5), 533--549.
+
+\bibitem{Goncalves2011} Gon\c{c}alves, J. F., Resende, M. G. C. (2011). Biased
+random-key genetic algorithms for combinatorial optimization. \emph{Journal of
+Heuristics}, 17(5), 487--525.
+
+\bibitem{Heidari2019} Heidari, A. A., Mirjalili, S., Faris, H., Aljarah, I.,
+Mafarja, M., Chen, H. (2019). Harris hawks optimization: Algorithm and applications.
+\emph{Future Generation Computer Systems}, 97, 849--872.
+
+\bibitem{Holland1975} Holland, J. H. (1975). \emph{Adaptation in Natural and
+Artificial Systems}. University of Michigan Press.
+
+\bibitem{Holm1979} Holm, S. (1979). A simple sequentially rejective multiple test
+procedure. \emph{Scandinavian Journal of Statistics}, 6(2), 65--70.
+
+\bibitem{Karaboga2007} Karaboga, D., Basturk, B. (2007). A powerful and efficient
+algorithm for numerical function optimization: Artificial bee colony (ABC)
+algorithm. \emph{Journal of Global Optimization}, 39(3), 459--471.
+
+\bibitem{Kazemi2011} Kazemi, S. M., Ghodsi, R., Rabbani, M.,
+Tavakkoli-Moghaddam, R. (2011). A novel two-stage genetic algorithm for a mixed-model
+U-line balancing problem with duplicated tasks. \emph{The International Journal of
+Advanced Manufacturing Technology}, 55(9--12), 1111--1122.
+
+\bibitem{Kennedy1995} Kennedy, J., Eberhart, R. (1995). Particle swarm optimization.
+In \emph{Proceedings of ICNN'95 -- International Conference on Neural Networks},
+vol.~4, 1942--1948. IEEE.
+
+\bibitem{Kirkpatrick1983} Kirkpatrick, S., Gelatt, C. D., Vecchi, M. P. (1983).
+Optimization by simulated annealing. \emph{Science}, 220(4598), 671--680.
+
+\bibitem{Kruskal1952} Kruskal, W. H., Wallis, W. A. (1952). Use of ranks in
+one-criterion variance analysis. \emph{Journal of the American Statistical
+Association}, 47(260), 583--621.
+
+\bibitem{Miltenburg1994} Miltenburg, G. J., Wijngaard, J. (1994). The U-line line
+balancing problem. \emph{Management Science}, 40(10), 1378--1388.
+
+\bibitem{Mirjalili2014} Mirjalili, S., Mirjalili, S. M., Lewis, A. (2014). Grey wolf
+optimizer. \emph{Advances in Engineering Software}, 69, 46--61.
+
+\bibitem{Mirjalili2016} Mirjalili, S., Lewis, A. (2016). The whale optimization
+algorithm. \emph{Advances in Engineering Software}, 95, 51--67.
+
+\bibitem{Mladenovic1997} Mladenovi\'c, N., Hansen, P. (1997). Variable neighborhood
+search. \emph{Computers \& Operations Research}, 24(11), 1097--1100.
+
+\bibitem{Mokhtarzadeh2021} Mokhtarzadeh, M., Rabbani, M., Manavizadeh, N. (2021).
+A novel two-stage framework for reducing ergonomic risks of a mixed-model parallel
+U-shaped assembly-line. \emph{Applied Mathematical Modelling}, 93, 597--617.
+
+\bibitem{Moodi2026} Moodi, H., Razavi, S. M., Hajiaghaei-Keshteli, M., Hadavandi, E.
+(2026). A memory-adaptive Karma--Dharma optimizer for global optimization and VLSI
+design. \emph{Scientific Reports}, 16, 35014.
+\url{https://doi.org/10.1038/s41598-026-74031-3}
+
+\bibitem{Moodi2026EDA} Moodi, H., Razavi, S. M., Hadavandi, E. (2026). Beyond the
+universal optimizer: Benchmarking thirteen metaheuristics on closed-form analog and
+mixed-signal design problems. Manuscript and repository.
+\url{https://github.com/hosseinmoodi1/beyond-universal-optimizer}
+
+\bibitem{Moscato1989} Moscato, P. (1989). \emph{On evolution, search, optimization,
+genetic algorithms and martial arts: Towards memetic algorithms} (C3P Report 826).
+California Institute of Technology.
+
+\bibitem{Nemenyi1963} Nemenyi, P. (1963). \emph{Distribution-free multiple
+comparisons}. PhD thesis, Princeton University.
+
+\bibitem{Occhipinti1998} Occhipinti, E. (1998). OCRA: a concise index for the
+assessment of exposure to repetitive movements of the upper limbs.
+\emph{Ergonomics}, 41(9), 1290--1311.
+
+\bibitem{Otto2017} Otto, A., Battaïa, O. (2017). Reducing physical ergonomic risks at
+assembly lines by line balancing and job rotation: A survey. \emph{Computers \&
+Industrial Engineering}, 111, 467--480.
+
+\bibitem{Scholl2006} Scholl, A., Becker, C. (2006). State-of-the-art exact and
+heuristic solution procedures for simple assembly line balancing. \emph{European
+Journal of Operational Research}, 168(3), 666--693.
+
+\bibitem{Sorensen2015} S\"orensen, K. (2015). Metaheuristics---the metaphor exposed.
+\emph{International Transactions in Operational Research}, 22(1), 3--18.
+
+\bibitem{Storn1997} Storn, R., Price, K. (1997). Differential evolution --- a simple
+and efficient heuristic for global optimization over continuous spaces.
+\emph{Journal of Global Optimization}, 11(4), 341--359.
+
+\bibitem{Tiacci2018} Tiacci, L., Mimmi, M. (2018). Integrating ergonomic risks
+evaluation through OCRA index and balancing/sequencing decisions for mixed model
+stochastic asynchronous assembly lines. \emph{Omega}, 78, 112--138.
+
+\bibitem{Vargha2000} Vargha, A., Delaney, H. D. (2000). A critique and improvement of
+the CL common language effect size statistics of McGraw and Wong. \emph{Journal of
+Educational and Behavioral Statistics}, 25(2), 101--132.
+
+\bibitem{Zhang2020} Zhang, Z., Tang, Q., Ruiz, R., Zhang, L. (2020). Ergonomic risk
+and cycle time minimization for the U-shaped worker assignment assembly line
+balancing problem: a multi-objective approach. \emph{Computers \& Operations
+Research}, 118, 104905.
+
+\end{thebibliography}
+
+\end{document}
