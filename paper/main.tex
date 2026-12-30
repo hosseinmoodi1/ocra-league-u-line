@@ -174,7 +174,7 @@ Our contributions are:
   \item a quantitative test of the league hypothesis by Kruskal--Wallis analysis at
         three levels (per instance, global, and pooled runs labelled as
         pseudo-replicated), reported with an explicit power caveat;
-  \item an exploratory budget pilot, based on truncating stored convergence curves,
+  \item an exploratory budget pilot, based on truncating stored best-so-far curves,
         that documents the trade-off behind the choice of \BudgetPerDim{} evaluations
         per decision variable and states its limitations;
   \item a metric-sensitivity assessment of outcomes: KDO, an already published
@@ -645,9 +645,9 @@ is derived from the evaluation budget and population size as
 $T=\max(1,\lfloor (M-\mathrm{pop})/\mathrm{pop}\rfloor)$; with $M=100D$ and
 $\mathrm{pop}=50$ this is $T=2D-1$, namely \HHOTIterTOneNine, \HHOTIterTTwoTwo,
 \HHOTIterTSixOne{} and \HHOTIterTOneOneOne{} iterations for the four task families.
-Because a Levy dive can evaluate an extra trial, an iteration consumes between
-$\mathrm{pop}$ and $2\,\mathrm{pop}$ evaluations rather than exactly
-$\mathrm{pop}$, so the loop may exhaust the budget before $t=T$. The final $t/T$ is
+At most two evaluations are spent per hawk (a Levy dive may add one), so an
+iteration consumes at most $2\,\mathrm{pop}$ evaluations rather than exactly
+$\mathrm{pop}$ and the loop may exhaust the budget before $t=T$. The final $t/T$ is
 therefore run-specific and lies between $D/(2D-1)$ (about one half) and one; the
 driver did not log it, and we report this as a reporting limitation rather than
 reconstructing a value after the fact.
@@ -877,7 +877,7 @@ limitation in mind.
 Each run uses the shared counter of Section~\ref{sec:penalty} and stops after exactly
 $M=\BudgetPerDim{}\cdot D$ evaluations. The driver stores for every run the final
 best penalised fitness, the best feasible cost and its layout (station per task and
-model), the 200-point convergence curve, the number of evaluations, the number of
+model), the 200-point best-so-far curve, the number of evaluations, the number of
 feasible evaluations and the wall-clock time. Before analysis the grid was checked:
 \NRuns{} unique (instance, algorithm, seed) triples; every instance--algorithm cell
 contains \NSeeds{} runs; every run has \BudgetPerDim{}\(\cdot D\) counted evaluations; every curve
@@ -1440,8 +1440,10 @@ without the 111-task family its mean rank is \MeanRankExTOneOneOneHHO{} (positio
 on none of the three 111-task instances. On the small instances the arms tie so often
 that ranks carry little information, and on the 61-task family SA and TS lead. The
 Friedman test over twelve blocks indicates that differences exist, but a sensitivity
-analysis with one threshold per family is significant only at threshold 2.0, and the
-Nemenyi distance is larger than the total spread of mean ranks. A reader who needs a
+analysis with one threshold per family is only nominally significant at threshold 2.0
+(unadjusted $p=\FriedmanSensPTwo$, smallest Holm-adjusted
+$p=\FriedmanSensPHolmMin$, with only four blocks per test and a weak $\chi^2$
+approximation), and the Nemenyi distance is larger than the total spread of mean ranks. A reader who needs a
 single recommendation should read the rank table as a coarse grouping (HHO, SA, TS,
 PSO, KDO above DE, VNS, WOA, GA, MA, above ABC and GWO) rather than as a full
 ordering. The large number of significant pairwise comparisons
@@ -1571,8 +1573,8 @@ HHO has the lowest mean rank (\MeanRankHHO) and is the only arm that solves the
 111-task family to the best-known cost in median terms, but by mean RPD it ranks
 \MeanRPHHOPos{}th, and without the 111-task family its mean rank places it
 \MeanRankExTOneOneOneHHOPos{}th; SA and TS lead the 61-task family and share the
-second mean-rank place, PSO and KDO follow, and the GA baseline ranks \GArank{} (KDO
-\KDOrank). A Friedman sensitivity test with one threshold per family is only
+second mean-rank place, PSO and KDO follow in fourth and fifth (mean ranks
+\MeanRankPSO{} and \MeanRankKDO), and the GA baseline ranks ninth (mean rank \GArank). A Friedman sensitivity test with one threshold per family is only
 nominally significant at threshold 2.0 (unadjusted $p=\FriedmanSensPTwo$), is not
 significant after Holm correction over the three threshold tests (smallest adjusted
 $p=\FriedmanSensPHolmMin$), and relies on only four blocks; the evidence for
@@ -1587,8 +1589,8 @@ its metaphor class. On the 61- and 111-task families the ergonomic constraint is
 slack at the best-known layouts at all three thresholds, including 1.5, so the
 best-known cost does not respond to the threshold; the OCRA action inputs are also
 synthetic. Future experiments should use measured ergonomic data, add instances
-where the OCRA bound is binding at the optimum, verify best-known costs with exact
-lower bounds, calibrate the budget with independent runs, tune parameters with one
+where the OCRA bound is binding at the best-known layouts, verify best-known costs
+with exact lower bounds, calibrate the budget with independent runs, tune parameters with one
 shared procedure, and speed up the decoder, which is the bottleneck of the large
 family.
 
@@ -1603,7 +1605,7 @@ quantity from the raw file and checks every generated table and macro. The
 benchmark grid is generated by \texttt{run\_experiments.py}. Before analysis the
 grid was checked:
 \NRuns{} unique (instance, algorithm, seed) triples, exactly $D\cdot\BudgetPerDim$
-counted evaluations in every run, and a \CurvePoints-point convergence curve in every
+counted evaluations in every run, and a \CurvePoints-point best-so-far curve in every
 record. The supplementary document contains the per-instance RPD longtable
 (Table~S1), all $A_{12}$ matrices (Tables S2--S13), all Holm-adjusted $p$-value
 matrices (Tables S14--S25), the full budget calibration (Table~S26), the per-arm
