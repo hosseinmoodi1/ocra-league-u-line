@@ -550,7 +550,7 @@ Arm & League & Main parameters & Reference \\
 PSO & 1 & $w=0.7298$, $c_1=c_2=1.49618$ (constriction)$^\dagger$; pop $=50$ & \cite{Kennedy1995,Clerc2002}\\
 GWO & 1 & $a:2\to0$; pop $=50$; greedy acceptance$^\dagger$ & \cite{Mirjalili2014}\\
 WOA & 1 & $a:2\to0$, $b=1$; pop $=50$; greedy acceptance$^\dagger$ & \cite{Mirjalili2016}\\
-HHO & 1 & $E_0\in[-2,2]$, linearly decayed$^\dagger$; pop $=50$; greedy acceptance$^\dagger$ & \cite{Heidari2019}\\
+HHO & 1 & $E_0\in[-1,1]$; pop $=50$; greedy acceptance$^\dagger$ & \cite{Heidari2019}\\
 ABC & 1 & $SN=25$, limit $=SN$; pop $=50$ & \cite{Karaboga2007}\\
 \midrule
 SA & 2 & $T_0=1\to10^{-4}$ geometric, $\sigma=0.1^\dagger$; single solution & \cite{Kirkpatrick1983}\\
@@ -1468,7 +1468,7 @@ We found no statistically significant association between league membership and
 performance in this benchmark. The primary Kruskal--Wallis test is non-significant on
 all eight defined instances and globally, with the two league means separated by less
 than one rank position. This is consistent with the methodological critique of
-metaphor-based algorithms \cite{Sorensen2015} and with a companion benchmark study on
+metaphor-based algorithms \cite{Sorensen2015} and with a related benchmark study on
 closed-form analog and mixed-signal design problems, which likewise found that the
 search mechanism tracked performance more closely than the league label
 \cite{Moodi2026EDA}. The result has a clear limitation: each
@@ -1484,18 +1484,18 @@ null result into a general claim about metaphor-based search.
 On the 61- and 111-task families the best-known cost is identical across all three
 thresholds: \BKCostTSixOneOneFive{} on the 61-task family and \BKCostTOneOneOneTwo{}
 on the 111-task family. With recovery factor $Fr_k=\RecoveryFactor$ in every station,
-the station-side OCRA index is $A_{kr}/(Fr_kB_{kr})$. Among layouts that attain the
+the station-side OCRA index is $A_{kr}/(Fr_kB_{kr})$. Among the stored runs that attain the
 best-known cost, its largest value is \PeakRatioTSixOneOneFive, \PeakRatioTSixOneTwo{}
 and \PeakRatioTSixOneThree{} on \texttt{t61} at thresholds 1.5, 2.0 and 3.0, and
 \PeakRatioTOneOneOneOneFive, \PeakRatioTOneOneOneTwo{} and
 \PeakRatioTOneOneOneThree{} on \texttt{t111}; all are strictly below their
 thresholds, although the 1.5 values are only barely below the threshold.
-Thus even at 1.5 the OCRA bound is slack at every best-known layout of these two
-families. Tightening the bound from 3.0 to 1.5 reduces the number of runs that reach
+Thus even at 1.5 the OCRA bound is slack at every best-known layout found in the
+runs of these two families. Tightening the bound from 3.0 to 1.5 reduces the number of runs that reach
 the best-known cost (Table~\ref{tab:instances}) but not the best-known cost itself.
 All six large-family instance cells therefore test balancing and duplication under a
-constraint that is inactive at the optimum; they cannot reveal a cost--ergonomic
-trade-off. Trade-off claims between cost and ergonomic load are testable only on the
+constraint that is inactive at the best-known layouts found; they cannot reveal a
+cost--ergonomic trade-off. Trade-off claims between cost and ergonomic load are testable only on the
 19- and 22-task families, and any claim that OCRA constraints drive the ranking on
 large instances is unsupported by this design.
 
